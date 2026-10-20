@@ -1,0 +1,30 @@
+.wrapper { display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 520px); min-height: 100vh; background: var(--bg-app); }
+.brandPanel {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 40px clamp(24px, 4vw, 56px);
+  background: linear-gradient(rgba(15, 20, 17, 0.82), rgba(15, 20, 17, 0.92)), url("/fondo-pantalla.jpg") center / cover no-repeat, var(--sidebar-bg);
+  color: #fff;
+}
+.brand { display: flex; align-items: center; gap: 14px; }
+.brand img { border-radius: 12px; background: #0b0c0e; }
+.brand span { display: flex; flex-direction: column; gap: 2px; }
+.brand strong { font-size: 22px; letter-spacing: -0.01em; }
+.brand small { color: var(--accent); font-size: 11px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; }
+.tagline { max-width: 420px; margin: 0; color: #c9d1c7; font-size: 20px; line-height: 1.4; }
+.formPanel { display: flex; align-items: center; justify-content: center; padding: 32px 24px; }
+.card { width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 14px; }
+.mobileBrand { display: none; align-items: center; gap: 10px; margin-bottom: 8px; font-weight: 700; }
+.mobileBrand img { border-radius: 10px; background: #0b0c0e; }
+.title { margin: 0; font-size: var(--text-2xl); font-weight: 700; letter-spacing: -0.02em; }
+.description { margin: -6px 0 6px; color: var(--text-2); }
+.footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--border-color); color: var(--text-2); font-size: 13px; }
+
+@media (max-width: 860px) {
+  .wrapper { grid-template-columns: 1fr; }
+  .brandPanel { display: none; }
+  .mobileBrand { display: flex; }
+  .formPanel { align-items: flex-start; padding-top: 48px; }
+}

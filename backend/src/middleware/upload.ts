@@ -1,23 +1,27 @@
+import crypto from "crypto";
+import fs from "fs";
 import multer from "multer";
 import path from "path";
 
+export const UPLOADS_DIR = path.join(process.cwd(), "uploads");
+
+fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+
 // Configuración del almacenamiento
 const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, path.join(process.cwd(), "uploads"));
+  destination: (_req, _file, cb) => {
+    cb(null, UPLOADS_DIR);
   },
 
-  filename: (req, file, cb) => {
-    const nombre =
-      Date.now() + path.extname(file.originalname);
-
-    cb(null, nombre);
+  // Nombre aleatorio: no se puede adivinar ni pisar otro archivo.
+  filename: (_req, _file, cb) => {
+    cb(null, `${Date.now()}-${crypto.randomBytes(12).toString("hex")}.pdf`);
   },
 });
 
 // Solo aceptar PDFs
 const fileFilter: multer.Options["fileFilter"] = (
-  req,
+  _req,
   file,
   cb
 ) => {
@@ -31,6 +35,7 @@ const fileFilter: multer.Options["fileFilter"] = (
 const upload = multer({
   storage,
   fileFilter,
+  limits: { fileSize: 10 * 1024 * 1024, files: 2 },
 });
 
 export default upload;

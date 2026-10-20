@@ -1,5 +1,6 @@
 import api from "./Api";
 import type { Orden } from "../types/Orden";
+import type { ExpedienteOC } from "../types/OrdenWorkflow";
 
 // ==============================
 // OBTENER TODAS LAS ÓRDENES
@@ -22,10 +23,12 @@ export const crearOrden = async (
 
   formData.append("numero", orden.numero);
   formData.append("cliente", orden.cliente);
+  formData.append("finca", orden.finca ?? "");
   formData.append("fecha", orden.fecha);
   formData.append("estado", orden.estado);
   formData.append("total", orden.total.toString());
   formData.append("descripcion", orden.descripcion);
+  formData.append("enlaceCorreo", orden.enlaceCorreo ?? "");
 
   if (orden.fechaCobro) {
     formData.append("fechaCobro", orden.fechaCobro);
@@ -58,10 +61,12 @@ export const actualizarOrden = async (
 
   formData.append("numero", orden.numero);
   formData.append("cliente", orden.cliente);
+  formData.append("finca", orden.finca ?? "");
   formData.append("fecha", orden.fecha);
   formData.append("estado", orden.estado);
   formData.append("total", orden.total.toString());
   formData.append("descripcion", orden.descripcion);
+  formData.append("enlaceCorreo", orden.enlaceCorreo ?? "");
 
   if (orden.fechaCobro) {
     formData.append("fechaCobro", orden.fechaCobro);
@@ -114,4 +119,62 @@ export const subirFactura = async (
   );
 
   return response.data;
+};
+
+export const obtenerExpediente = async (id: string): Promise<ExpedienteOC> =>
+  (await api.get(`/ordenes/${id}/expediente`)).data;
+
+export const crearTrabajo = async (id: string, data: Record<string, unknown>) =>
+  (await api.post(`/ordenes/${id}/trabajos`, data)).data;
+
+export const eliminarTrabajo = async (id: string, trabajoId: string) =>
+  api.delete(`/ordenes/${id}/trabajos/${trabajoId}`);
+
+export const crearFacturaOC = async (id: string, data: { numero: string; fecha: string }) =>
+  (await api.post(`/ordenes/${id}/facturas`, data)).data;
+
+export const crearCobroOC = async (id: string, data: Record<string, unknown>) =>
+  (await api.post(`/ordenes/${id}/cobros`, data)).data;
+
+export const actualizarCobroOC = async (id: string, cobroId: string, data: Record<string, unknown>) =>
+  (await api.put(`/ordenes/${id}/cobros/${cobroId}`, data)).data;
+
+export const eliminarCobroOC = async (id: string, cobroId: string) =>
+  api.delete(`/ordenes/${id}/cobros/${cobroId}`);
+
+export const crearRetencionOC = async (id: string, cobroId: string, data: Record<string, unknown>) =>
+  (await api.post(`/ordenes/${id}/cobros/${cobroId}/retenciones`, data)).data;
+
+export const eliminarRetencionOC = async (id: string, cobroId: string, retencionId: string) =>
+  api.delete(`/ordenes/${id}/cobros/${cobroId}/retenciones/${retencionId}`);
+
+// ==============================
+// VER PDF DE UNA ORDEN (OC o factura)
+// Se descarga con el token de sesión, porque los archivos ya no son públicos.
+// ==============================
+
+export const abrirDocumentoOrden = async (
+  id: string,
+  tipo: "archivo" | "factura"
+): Promise<void> => {
+  // La pestaña se abre antes de la descarga para que el navegador no la bloquee.
+  const ventana = window.open("", "_blank");
+
+  try {
+    const response = await api.get(`/ordenes/${id}/documentos/${tipo}`, {
+      responseType: "blob",
+    });
+    const url = URL.createObjectURL(response.data as Blob);
+
+    if (ventana) {
+      ventana.location.href = url;
+    } else {
+      window.location.assign(url);
+    }
+
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (error) {
+    ventana?.close();
+    throw error;
+  }
 };

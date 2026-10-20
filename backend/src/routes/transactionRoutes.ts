@@ -1,4 +1,6 @@
 import { Router } from "express";
+import { protect } from "../middleware/authMiddleware";
+import { validarIdParam } from "../utils/validation";
 
 import {
   obtenerTransacciones,
@@ -8,6 +10,10 @@ import {
 } from "../controllers/transactionController";
 
 const router = Router();
+
+router.use(protect);
+// Un id mal formado responde 404 en lugar de un error interno.
+router.param("id", validarIdParam);
 
 // Obtener todas las transacciones
 router.get("/", obtenerTransacciones);

@@ -1,274 +1,133 @@
-import { useState } from "react";
-import styles from "./ModalNuevaTransaccion.module.css";
+import { useEffect, useState } from "react";
 import type { NewTransaction } from "../../types/Transaction";
+import { Button, ErrorMessage, Modal, SelectField, TextAreaField, TextField, layout } from "../ui";
+import { todayInputValue } from "../../utils/format";
+import { getErrorMessage } from "../../utils/errors";
+import { focusFirstError } from "../../utils/forms";
+import styles from "./ModalNuevaTransaccion.module.css";
 
 interface Props {
+  open: boolean;
+  /** Movimiento a editar. Si no se indica, se crea uno nuevo. */
+  transaction?: (NewTransaction & { id?: string }) | null;
+  defaultType?: NewTransaction["type"];
   onClose: () => void;
+  /** Debe lanzar un error si no se pudo guardar: el formulario queda abierto. */
   onSave: (transaction: NewTransaction) => Promise<void>;
 }
 
-export default function ModalNuevaTransaccion({
-  onClose,
-  onSave,
-}: Props) {
-  const [form, setForm] = useState<NewTransaction>({
-    title: "",
-    amount: 0,
-    type: "expense",
-    category: "",
-    description: "",
-    date: new Date().toISOString().split("T")[0],
-    hasIVA: false,
-  });
+type Errores = Partial<Record<"title" | "category" | "amount" | "date", string>>;
 
+// Sugerencias para escribir siempre igual las categorías (se puede usar cualquier otra).
+const CATEGORIAS = {
+  expense: ["Mantenimiento", "Repuestos", "Sueldos y jornales", "Impuestos", "Servicios", "Seguros", "Fletes", "Otros gastos"],
+  income: ["Servicios de poda", "Venta de equipos", "Reintegros", "Otros ingresos"],
+};
+
+const vacio = (type: NewTransaction["type"]): NewTransaction => ({
+  title: "",
+  amount: 0,
+  type,
+  category: "",
+  description: "",
+  date: todayInputValue(),
+  hasIVA: false,
+});
+
+export default function ModalNuevaTransaccion({ open, transaction, defaultType = "expense", onClose, onSave }: Props) {
+  const [form, setForm] = useState<NewTransaction>(vacio(defaultType));
+  const [errores, setErrores] = useState<Errores>({});
+  const [errorServidor, setErrorServidor] = useState("");
   const [loading, setLoading] = useState(false);
+  const [snapshot, setSnapshot] = useState("");
 
-  const [errores, setErrores] = useState({
-    title: "",
-    category: "",
-    amount: "",
-    date: "",
-  });
+  useEffect(() => {
+    if (!open) return;
+    const base = transaction ? { ...vacio(transaction.type), ...transaction, date: transaction.date.slice(0, 10) } : vacio(defaultType);
+    setForm(base);
+    setSnapshot(JSON.stringify(base));
+    setErrores({});
+    setErrorServidor("");
+  }, [open, transaction, defaultType]);
 
-  const handleChange = (
-    e: React.ChangeEvent<
-      HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
-    >
-  ) => {
-    const { name, value, type, checked } =
-      e.target as HTMLInputElement;
-
-    setForm((prev) => ({
-      ...prev,
-      [name]:
-        type === "checkbox"
-          ? checked
-          : name === "amount"
-          ? Number(value)
-          : value,
-    }));
-
-    setErrores((prev) => ({
-      ...prev,
-      [name]: "",
-    }));
+  const set = <K extends keyof NewTransaction>(campo: K, valor: NewTransaction[K]) => {
+    setForm((prev) => ({ ...prev, [campo]: valor }));
+    setErrores((prev) => ({ ...prev, [campo]: undefined }));
   };
 
-  const validarFormulario = () => {
-    const nuevosErrores = {
-      title: "",
-      category: "",
-      amount: "",
-      date: "",
-    };
-
-    let esValido = true;
-
-    if (!form.title.trim()) {
-      nuevosErrores.title =
-        "El título es obligatorio";
-      esValido = false;
-    }
-
-    if (!form.category.trim()) {
-      nuevosErrores.category =
-        "La categoría es obligatoria";
-      esValido = false;
-    }
-
-    if (form.amount <= 0) {
-      nuevosErrores.amount =
-        "El monto debe ser mayor a cero";
-      esValido = false;
-    }
-
-    if (!form.date) {
-      nuevosErrores.date =
-        "La fecha es obligatoria";
-      esValido = false;
-    }
-
-    setErrores(nuevosErrores);
-
-    return esValido;
+  const validar = () => {
+    const nuevos: Errores = {};
+    if (!form.title.trim()) nuevos.title = "Ingresá un concepto.";
+    if (!form.category.trim()) nuevos.category = "Ingresá una categoría.";
+    if (!(form.amount > 0)) nuevos.amount = "El importe debe ser mayor a cero.";
+    if (!form.date) nuevos.date = "Ingresá la fecha.";
+    setErrores(nuevos);
+    return Object.keys(nuevos).length === 0;
   };
 
-  const handleSubmit = async (
-    e: React.FormEvent
-  ) => {
-    e.preventDefault();
-
-    if (!validarFormulario()) return;
-
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setErrorServidor("");
+    if (!validar()) {
+      focusFirstError("form-movimiento");
+      return;
+    }
     setLoading(true);
-
     try {
-      await onSave(form);
-
+      await onSave({ ...form, title: form.title.trim(), category: form.category.trim() });
       onClose();
+    } catch (error) {
+      setErrorServidor(getErrorMessage(error, "No se pudo guardar el movimiento."));
     } finally {
       setLoading(false);
     }
   };
 
+  const listId = `categorias-${form.type}`;
+
   return (
-    <div className={styles.overlay}>
-      <div className={styles.modal}>
-        <div className={styles.modalHeader}>
-          <div>
-            <h2>📊 Nuevo Movimiento</h2>
-
-            <p>
-              Registrá un ingreso o un gasto de la empresa.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            className={styles.closeButton}
-            onClick={onClose}
-          >
-            ✕
-          </button>
+    <Modal
+      open={open}
+      locked={loading}
+      dirty={snapshot !== "" && JSON.stringify(form) !== snapshot}
+      title={transaction ? "Editar movimiento" : "Registrar movimiento"}
+      description="Para ingresos o gastos que no provienen de una orden, un cobro o una carga de combustible."
+      onClose={onClose}
+      footer={(requestClose) => (
+        <>
+          <Button variant="secondary" onClick={requestClose} disabled={loading}>Cancelar</Button>
+          <Button type="submit" form="form-movimiento" loading={loading}>{transaction ? "Guardar cambios" : "Registrar"}</Button>
+        </>
+      )}
+    >
+      <form id="form-movimiento" onSubmit={handleSubmit} noValidate className={layout.formGrid}>
+        {errorServidor && <div className={layout.formFull}><ErrorMessage>{errorServidor}</ErrorMessage></div>}
+        <div className={layout.formFull}>
+          <fieldset className={styles.typeSwitch}>
+            <legend className="visually-hidden">Tipo de movimiento</legend>
+            {(["expense", "income"] as const).map((type) => (
+              <label key={type} className={form.type === type ? styles.typeActive : undefined}>
+                <input type="radio" name="type" value={type} checked={form.type === type} onChange={() => set("type", type)} />
+                {type === "expense" ? "Gasto" : "Ingreso"}
+              </label>
+            ))}
+          </fieldset>
         </div>
-
-        <form
-          className={styles.form}
-          onSubmit={handleSubmit}
-        >
-          <div className={styles.group}>
-            <label>Título</label>
-
-            <input
-              name="title"
-              placeholder="Ej: Venta de repuestos"
-              value={form.title}
-              onChange={handleChange}
-            />
-
-            {errores.title && (
-              <span className={styles.error}>
-                {errores.title}
-              </span>
-            )}
-          </div>
-
-          <div className={styles.group}>
-            <label>Categoría</label>
-
-            <input
-              name="category"
-              placeholder="Ventas"
-              value={form.category}
-              onChange={handleChange}
-            />
-
-            {errores.category && (
-              <span className={styles.error}>
-                {errores.category}
-              </span>
-            )}
-          </div>
-
-          <div className={styles.group}>
-            <label>Monto</label>
-
-            <input
-              type="number"
-              name="amount"
-              value={form.amount}
-              onChange={handleChange}
-            />
-
-            {errores.amount && (
-              <span className={styles.error}>
-                {errores.amount}
-              </span>
-            )}
-          </div>
-
-          <div className={styles.group}>
-            <label>Tipo</label>
-
-            <select
-              name="type"
-              value={form.type}
-              onChange={handleChange}
-            >
-              <option value="income">
-                Ingreso
-              </option>
-
-              <option value="expense">
-                Gasto
-              </option>
-            </select>
-          </div>
-
-          <div className={styles.group}>
-            <label>Fecha</label>
-
-            <input
-              type="date"
-              name="date"
-              value={form.date}
-              onChange={handleChange}
-            />
-
-            {errores.date && (
-              <span className={styles.error}>
-                {errores.date}
-              </span>
-            )}
-          </div>
-
-          <div className={styles.group}>
-            <label>IVA</label>
-
-            <label className={styles.checkbox}>
-              <input
-                type="checkbox"
-                name="hasIVA"
-                checked={form.hasIVA}
-                onChange={handleChange}
-              />
-
-              Incluye IVA
-            </label>
-          </div>
-
-          <div className={styles.full}>
-            <label>Descripción</label>
-
-            <textarea
-              rows={5}
-              name="description"
-              placeholder="Detalle del movimiento..."
-              value={form.description}
-              onChange={handleChange}
-            />
-          </div>
-
-          <div className={styles.buttons}>
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={loading}
-            >
-              Cancelar
-            </button>
-
-            <button
-              type="submit"
-              disabled={loading}
-            >
-              {loading
-                ? "Guardando..."
-                : "Guardar Movimiento"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <div className={layout.formFull}>
+          <TextField label="Concepto" required value={form.title} onChange={(e) => set("title", e.target.value)} placeholder={form.type === "expense" ? "Ej. Cambio de cuchillas" : "Ej. Reintegro de seguro"} error={errores.title} />
+        </div>
+        <TextField label="Importe" required type="number" min="0" step="0.01" inputMode="decimal" value={form.amount || ""} onChange={(e) => set("amount", Number(e.target.value))} error={errores.amount} />
+        <TextField label="Fecha" required type="date" value={form.date} onChange={(e) => set("date", e.target.value)} error={errores.date} />
+        <TextField label="Categoría" required list={listId} value={form.category} onChange={(e) => set("category", e.target.value)} placeholder="Elegí o escribí una" error={errores.category} />
+        <datalist id={listId}>{CATEGORIAS[form.type].map((cat) => <option key={cat} value={cat} />)}</datalist>
+        <SelectField label="IVA" value={form.hasIVA ? "si" : "no"} onChange={(e) => set("hasIVA", e.target.value === "si")}>
+          <option value="no">Sin IVA discriminado</option>
+          <option value="si">Incluye IVA</option>
+        </SelectField>
+        <div className={layout.formFull}>
+          <TextAreaField label="Descripción" rows={3} value={form.description} onChange={(e) => set("description", e.target.value)} placeholder="Opcional: proveedor, comprobante, detalle…" />
+        </div>
+      </form>
+    </Modal>
   );
 }

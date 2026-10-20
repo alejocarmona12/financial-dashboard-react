@@ -11,6 +11,8 @@ export interface Orden {
 
   cliente: string;
 
+  finca?: string;
+
   fecha: string;
 
   estado: EstadoOrden;
@@ -18,6 +20,9 @@ export interface Orden {
   total: number;
 
   descripcion: string;
+
+  /** Enlace al correo (Gmail) donde llegó el PDF de la OC. */
+  enlaceCorreo?: string;
 
   
   archivo?: File | string | null;

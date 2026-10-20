@@ -1,333 +1,152 @@
-import {
-  obtenerCargas,
-  crearCarga,
-  actualizarCarga,
-  eliminarCarga,
-} from "../services/CombustibleService";
-
-import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Fuel, Plus, Search } from "lucide-react";
-import { useNavigate } from "react-router-dom";
-import Swal from "sweetalert2";
-
-import styles from "./Combustible.module.css";
-import ResumenCard from "../components/ResumenCard/ResumenCard";
-import { type Combustible } from "../types/Combustible";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { DollarSign, Droplets, Fuel, Gauge, Plus, RefreshCw, SearchX } from "lucide-react";
+import { obtenerCargas, crearCarga, actualizarCarga, eliminarCarga } from "../services/CombustibleService";
+import type { Combustible } from "../types/Combustible";
 import TablaCombustible from "../components/TablaCombustible/TablaCombustible";
 import ModalNuevaCarga from "../components/ModalNuevaCarga/ModalNuevaCarga";
 import ModalDetalleCarga from "../components/ModalDetalleCarga/ModalDetalleCarga";
+import { Button, Card, EmptyState, ErrorMessage, KpiCard, PageHeader, SearchInput, Skeleton, layout, useFeedback } from "../components/ui";
+import { formatLiters, formatMoney, parseDate } from "../utils/format";
+import { getErrorMessage } from "../utils/errors";
+import styles from "./Combustible.module.css";
 
+type TipoFiltro = "Todos" | Combustible["tipo"];
 
-
-export default function Combustible() {
-  const navigate = useNavigate();
-
+export default function CombustiblePage() {
+  const { notify, confirm } = useFeedback();
   const [cargas, setCargas] = useState<Combustible[]>([]);
-
-  const [busqueda, setBusqueda] = useState("");
-
-  const [modalNuevaCarga, setModalNuevaCarga] = useState(false);
-
-  const [cargaSeleccionada, setCargaSeleccionada] =
-    useState<Combustible | null>(null);
-  const [openDetalle, setOpenDetalle] =
-    useState(false);
-
-    const cargarCargas = async () => {
-      try {
-        setLoading(true);
-    
-        const data = await obtenerCargas();
-    
-        setCargas(data);
-      } catch (error) {
-        console.error(error);
-      } finally {
-        setLoading(false);
-      }
-    };
-    
-    useEffect(() => {
-      cargarCargas();
-    }, []);
-
   const [loading, setLoading] = useState(true);
-  const [tipoFiltro, setTipoFiltro] = useState<
-  "Todos" | "camioneta" | "tractor" | "maquina"
->("Todos");
+  const [error, setError] = useState("");
+  const [busqueda, setBusqueda] = useState("");
+  const [tipoFiltro, setTipoFiltro] = useState<TipoFiltro>("Todos");
+  const [modalCarga, setModalCarga] = useState(false);
+  const [openDetalle, setOpenDetalle] = useState(false);
+  const [cargaSeleccionada, setCargaSeleccionada] = useState<Combustible | null>(null);
+
+  const cargarCargas = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError("");
+      setCargas(await obtenerCargas());
+    } catch (requestError) {
+      setError(getErrorMessage(requestError, "No se pudieron cargar las cargas de combustible."));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void cargarCargas();
+  }, [cargarCargas]);
+
   const cargasFiltradas = useMemo(() => {
+    const texto = busqueda.trim().toLowerCase();
     return cargas.filter((carga) => {
-      const texto = busqueda.toLowerCase();
-  
-      const coincideBusqueda =
-        carga.equipo.toLowerCase().includes(texto) ||
-        carga.operador.toLowerCase().includes(texto);
-  
-      const coincideTipo =
-        tipoFiltro === "Todos" ||
-        carga.tipo === tipoFiltro;
-  
-      return coincideBusqueda && coincideTipo;
+      const coincideBusqueda = !texto || carga.equipo.toLowerCase().includes(texto) || carga.operador.toLowerCase().includes(texto);
+      return coincideBusqueda && (tipoFiltro === "Todos" || carga.tipo === tipoFiltro);
     });
   }, [busqueda, tipoFiltro, cargas]);
- 
 
+  const mes = useMemo(() => {
+    const ahora = new Date();
+    const delMes = cargas.filter((carga) => {
+      const fecha = parseDate(carga.fecha.slice(0, 10));
+      return fecha !== null && fecha.getFullYear() === ahora.getFullYear() && fecha.getMonth() === ahora.getMonth();
+    });
+    const litros = delMes.reduce((acc, item) => acc + item.litros, 0);
+    const gasto = delMes.reduce((acc, item) => acc + item.total, 0);
+    return { cantidad: delMes.length, litros, gasto, promedio: litros > 0 ? gasto / litros : 0 };
+  }, [cargas]);
 
-  const litrosMes = cargas.reduce(
-    (acc, item) => acc + item.litros,
-    0
-  );
+  const abrirNueva = () => {
+    setCargaSeleccionada(null);
+    setOpenDetalle(false);
+    setModalCarga(true);
+  };
 
-  const gastoMes = cargas.reduce(
-    (acc, item) => acc + item.total,
-    0
-  );
+  const editar = (carga: Combustible) => {
+    setOpenDetalle(false);
+    setCargaSeleccionada(carga);
+    setModalCarga(true);
+  };
 
-  const precioPromedio =
-    litrosMes > 0
-      ? gastoMes / litrosMes
-      : 0;
-
-      const abrirNuevaCarga = () => {
-        setCargaSeleccionada(null);
-        setModalNuevaCarga(true);
-      
-      };
-    
-      const cerrarNuevaCarga = () => {
-        setModalNuevaCarga(false);
-      };
-    
-      const verCarga = (carga: Combustible) => {
-        setCargaSeleccionada(carga);
-        setOpenDetalle(true);
-      };
-      const editarCarga = (carga: Combustible) => {
-        setCargaSeleccionada(carga);
-        setModalNuevaCarga(true);
-      };
-    
-      const handleEliminar = async (id: string) => {
-        const result = await Swal.fire({
-          title: "¿Eliminar carga?",
-          text: "Esta acción no se puede deshacer.",
-          icon: "warning",
-          showCancelButton: true,
-          confirmButtonColor: "#ef4444",
-          cancelButtonColor: "#6b7280",
-          confirmButtonText: "Sí, eliminar",
-          cancelButtonText: "Cancelar",
-          background: "#1d1f24",
-          color: "#ffffff",
-        });
-      
-        if (!result.isConfirmed) return;
-      
-        try {
-          await eliminarCarga(id);
-      
-          await cargarCargas();
-      
-          await Swal.fire({
-            icon: "success",
-            title: "Carga eliminada",
-            text: "La carga fue eliminada correctamente.",
-            timer: 1800,
-            showConfirmButton: false,
-            background: "#1d1f24",
-            color: "#ffffff",
-          });
-        } catch (error) {
-          console.error(error);
-      
-          Swal.fire({
-            icon: "error",
-            title: "Error",
-            text: "No se pudo eliminar la carga.",
-            background: "#1d1f24",
-            color: "#ffffff",
-          });
-        }
-      };
-
-      return (
-        <div className={styles.container}>
-          {/* Header */}
-          <div className={styles.header}>
-            <div>
-              <button
-                className={styles.backButton}
-                onClick={() => navigate("/dashboard")}
-              >
-                <ArrowLeft size={18} />
-                Volver al Dashboard
-              </button>
-    
-              <h1 className={styles.title}>
-                <Fuel size={28} />
-                Gestión de Combustible
-              </h1>
-    
-              <p className={styles.subtitle}>
-                Administrá todas las cargas de combustible de la empresa.
-              </p>
-            </div>
-    
-            <button
-              className={styles.newButton}
-              onClick={abrirNuevaCarga}
-            >
-              <Plus size={18} />
-              Nueva Carga
-            </button>
-          </div>
-    
-          {/* Tarjetas */}
-          <div className={styles.cards}>
-              <ResumenCard
-                titulo="Litros del Mes"
-                valor={`${litrosMes.toLocaleString("es-AR")} L`}
-                color="#00f0ff"
-              />
-
-              <ResumenCard
-                titulo="Gasto del Mes"
-                valor={`$${gastoMes.toLocaleString("es-AR")}`}
-                color="#05ffc3"
-              />
-
-              <ResumenCard
-                titulo="Precio Promedio"
-                valor={`$${precioPromedio.toFixed(2)}`}
-                color="#ffc107"
-              />
-
-              <ResumenCard
-                titulo="Cargas"
-                valor={cargas.length}
-                color="#ffffff"
-              />
-        </div>
-    
-          {/* Buscador */}
-          <div className={styles.filters}>
-          <div className={styles.search}>
-                 <Search size={18} />
-
-            <input
-              type="text"
-              placeholder="Buscar por equipo u operador..."
-              value={busqueda}
-              onChange={(e) => setBusqueda(e.target.value)}
-            />
-
-          {busqueda && (
-            <button
-              className={styles.clear}
-              onClick={() => setBusqueda("")}
-            >
-              ✕
-            </button>
-          )}
-            </div>
-
-            <select
-              value={tipoFiltro}
-              onChange={(e) =>
-                setTipoFiltro(
-                  e.target.value as
-                    | "Todos"
-                    | "camioneta"
-                    | "tractor"
-                    | "maquina"
-                )
-              }
-            >
-              <option value="Todos">Todos</option>
-              <option value="camioneta">Camioneta</option>
-              <option value="tractor">Tractor</option>
-              <option value="maquina">Máquina</option>
-            </select>
-          </div>
-    
-          {/* Tabla */}
-          {loading ? (
-          <div className={styles.loading}>
-             <div className={styles.spinner}></div>
-
-             <span>Cargando cargas...</span>
-           </div>
-          ) : (
-          <TablaCombustible
-            cargas={cargasFiltradas}
-            onVer={verCarga}
-            onEditar={editarCarga}
-            onEliminar={handleEliminar}
-          />
-          )}
-    
-          {/* Modal */}
-          <ModalNuevaCarga
-            open={modalNuevaCarga}
-            onClose={cerrarNuevaCarga}
-            carga={cargaSeleccionada}
-            onGuardar={async (nuevaCarga) => {
-              try {
-                if (cargaSeleccionada?._id) {
-                  await actualizarCarga(
-                    cargaSeleccionada._id,
-                    nuevaCarga
-                  );
-            
-                  await Swal.fire({
-                    icon: "success",
-                    title: "Carga actualizada",
-                    text: "Los cambios fueron guardados correctamente.",
-                    timer: 1800,
-                    showConfirmButton: false,
-                    background: "#1d1f24",
-                    color: "#ffffff",
-                  });
-                } else {
-                  await crearCarga(nuevaCarga);
-            
-                  await Swal.fire({
-                    icon: "success",
-                    title: "Carga creada",
-                    text: "La carga fue registrada correctamente.",
-                    timer: 1800,
-                    showConfirmButton: false,
-                    background: "#1d1f24",
-                    color: "#ffffff",
-                  });
-                }
-            
-                await cargarCargas();
-            
-                cerrarNuevaCarga();
-              } catch (error) {
-                console.error(error);
-            
-                Swal.fire({
-                  icon: "error",
-                  title: "Error",
-                  text: "No se pudo guardar la carga.",
-                  background: "#1d1f24",
-                  color: "#ffffff",
-                });
-              }
-            }}
-  
-/>
-<ModalDetalleCarga
-    open={openDetalle}
-    carga={cargaSeleccionada}
-    onClose={() => {
-        setOpenDetalle(false);
-        setCargaSeleccionada(null);
-    }}
-/>
-
-        </div>
-      );
+  const guardar = async (data: Combustible) => {
+    if (cargaSeleccionada?._id) {
+      await actualizarCarga(cargaSeleccionada._id, data);
+      notify({ type: "success", title: "Carga actualizada" });
+    } else {
+      await crearCarga(data);
+      notify({ type: "success", title: "Carga registrada", message: "También se registró como gasto en Finanzas." });
     }
+    await cargarCargas();
+  };
+
+  const eliminar = async (carga: Combustible) => {
+    if (!carga._id) return;
+    const ok = await confirm({ title: "¿Eliminar esta carga?", message: `${carga.equipo} · ${formatMoney(carga.total, 2)}. También se elimina el gasto asociado en Finanzas.`, confirmLabel: "Eliminar carga", tone: "danger" });
+    if (!ok) return;
+    try {
+      await eliminarCarga(carga._id);
+      notify({ type: "success", title: "Carga eliminada" });
+      await cargarCargas();
+    } catch (requestError) {
+      notify({ type: "error", title: "No se pudo eliminar la carga", message: getErrorMessage(requestError, "Intentá de nuevo.") });
+    }
+  };
+
+  const nombreMes = new Date().toLocaleDateString("es-AR", { month: "long" });
+  const sinCargasMes = mes.cantidad === 0 ? `Sin cargas en ${nombreMes}` : undefined;
+
+  return (
+    <div className={styles.page}>
+      <PageHeader
+        breadcrumbs={[{ label: "Finanzas" }, { label: "Combustible" }]}
+        title="Combustible"
+        description="Cargas de combustible por equipo y operador. Cada carga se registra como gasto."
+        actions={<Button icon={<Plus size={18} />} onClick={abrirNueva}>Nueva carga</Button>}
+      />
+
+      {loading && cargas.length === 0 ? (
+        <Card><Skeleton lines={6} label="Cargando cargas…" /></Card>
+      ) : error ? (
+        <div className={styles.stack}>
+          <ErrorMessage>{error}</ErrorMessage>
+          <div><Button variant="secondary" icon={<RefreshCw size={16} />} onClick={() => void cargarCargas()}>Reintentar</Button></div>
+        </div>
+      ) : cargas.length === 0 ? (
+        <Card>
+          <EmptyState icon={<Fuel size={22} />} title="Todavía no hay cargas de combustible" description="Registrá la primera carga para controlar litros, costos y consumo por equipo." action={<Button icon={<Plus size={18} />} onClick={abrirNueva}>Nueva carga</Button>} />
+        </Card>
+      ) : (
+        <div className={styles.stack}>
+          <section className={styles.kpis} aria-label={`Resumen de ${nombreMes}`}>
+            <KpiCard label="Litros del mes" value={formatLiters(mes.litros)} detail={sinCargasMes ?? `${mes.cantidad} ${mes.cantidad === 1 ? "carga" : "cargas"}`} tone="brand" icon={<Droplets size={16} />} />
+            <KpiCard label="Gasto del mes" value={formatMoney(mes.gasto)} detail={sinCargasMes ?? "Total pagado en combustible"} tone="negative" icon={<DollarSign size={16} />} />
+            <KpiCard label="Precio promedio" value={mes.litros > 0 ? formatMoney(mes.promedio, 2) : "—"} detail={mes.litros > 0 ? "Por litro, este mes" : "Sin datos este mes"} tone="info" icon={<Gauge size={16} />} />
+          </section>
+
+          <Card flush>
+            <div className={layout.filterBar}>
+              <SearchInput value={busqueda} onChange={setBusqueda} placeholder="Buscar por equipo u operador" label="Buscar cargas" />
+              <select className={layout.filterSelect} value={tipoFiltro} onChange={(e) => setTipoFiltro(e.target.value as TipoFiltro)} aria-label="Filtrar por tipo de equipo">
+                <option value="Todos">Todos los equipos</option>
+                <option value="camioneta">Camionetas</option>
+                <option value="tractor">Tractores</option>
+                <option value="maquina">Máquinas</option>
+              </select>
+              <span className={layout.resultCount}>{cargasFiltradas.length} de {cargas.length}</span>
+            </div>
+            {cargasFiltradas.length === 0 ? (
+              <EmptyState icon={<SearchX size={20} />} title="No hay cargas que coincidan" description="Probá con otro término o cambiá el tipo de equipo." action={<Button variant="secondary" onClick={() => { setBusqueda(""); setTipoFiltro("Todos"); }}>Limpiar filtros</Button>} />
+            ) : (
+              <TablaCombustible cargas={cargasFiltradas} onVer={(carga) => { setCargaSeleccionada(carga); setOpenDetalle(true); }} onEditar={editar} onEliminar={eliminar} />
+            )}
+          </Card>
+        </div>
+      )}
+
+      <ModalNuevaCarga open={modalCarga} carga={cargaSeleccionada} onClose={() => setModalCarga(false)} onGuardar={guardar} />
+      <ModalDetalleCarga open={openDetalle} carga={cargaSeleccionada} onEditar={editar} onClose={() => { setOpenDetalle(false); setCargaSeleccionada(null); }} />
+    </div>
+  );
+}

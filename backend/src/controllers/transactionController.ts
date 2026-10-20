@@ -1,16 +1,42 @@
-import { Request, Response } from "express";
+import { Response } from "express";
 import Transaction from "../Models/Transaction";
+import { AuthRequest } from "../middleware/authMiddleware";
+import { pick } from "../utils/pick";
+import { responderErrorGuardado } from "../utils/httpErrors";
+import { booleano, fechaTexto, importe, opcion, texto, textoOpcional } from "../utils/validation";
+
+const validarTransaccion = (datos: Record<string, unknown>) => ({
+  title: texto(datos.title, "El concepto", { max: 150 }),
+  amount: importe(datos.amount, "Importe"),
+  type: opcion(datos.type, ["income", "expense"] as const, "El tipo de movimiento"),
+  category: texto(datos.category, "La categoría", { max: 80 }),
+  description: textoOpcional(datos.description, "La descripción"),
+  date: fechaTexto(datos.date, "La fecha"),
+  hasIVA: booleano(datos.hasIVA),
+});
+
+// Solo estos campos se aceptan desde el formulario. El origen del movimiento
+// (sourceType/sourceId) y el usuario los define el servidor.
+const CAMPOS_TRANSACCION = [
+  "title",
+  "amount",
+  "type",
+  "category",
+  "description",
+  "date",
+  "hasIVA",
+] as const;
 
 // ===============================
 // OBTENER TODAS LAS TRANSACCIONES
 // ===============================
 
 export const obtenerTransacciones = async (
-  _req: Request,
+  req: AuthRequest,
   res: Response
 ) => {
   try {
-    const transacciones = await Transaction.find().sort({
+    const transacciones = await Transaction.find({ userId: req.userId }).sort({
       date: -1,
     });
 
@@ -29,25 +55,21 @@ export const obtenerTransacciones = async (
 // ===============================
 
 export const crearTransaccion = async (
-  req: Request,
+  req: AuthRequest,
   res: Response
 ) => {
   try {
     const transaccion = new Transaction({
-      ...req.body,
+      ...validarTransaccion(pick(req.body, CAMPOS_TRANSACCION)),
+      userId: req.userId,
       sourceType: "manual",
-      sourceId: undefined,
     });
 
     await transaccion.save();
 
     res.status(201).json(transaccion);
   } catch (error) {
-    console.error(error);
-
-    res.status(500).json({
-      message: "Error al crear la transacción",
-    });
+    responderErrorGuardado(res, error, "Error al crear la transacción");
   }
 };
 
@@ -56,11 +78,14 @@ export const crearTransaccion = async (
 // ===============================
 
 export const actualizarTransaccion = async (
-  req: Request,
+  req: AuthRequest,
   res: Response
 ) => {
   try {
-    const existente = await Transaction.findById(req.params.id);
+    const existente = await Transaction.findOne({
+      _id: req.params.id,
+      userId: req.userId,
+    });
 
     if (!existente) {
       return res.status(404).json({
@@ -74,19 +99,18 @@ export const actualizarTransaccion = async (
       });
     }
 
-    const { sourceId: _sourceId, sourceType: _sourceType, ...datos } = req.body;
-    const transaccion = await Transaction.findByIdAndUpdate(req.params.id, datos, {
+    const datos = validarTransaccion({ ...existente.toObject(), ...pick(req.body, CAMPOS_TRANSACCION) });
+    const transaccion = await Transaction.findOneAndUpdate({
+      _id: req.params.id,
+      userId: req.userId,
+    }, datos, {
       new: true,
       runValidators: true,
     });
 
     res.json(transaccion);
   } catch (error) {
-    console.error(error);
-
-    res.status(500).json({
-      message: "Error al actualizar la transacción",
-    });
+    responderErrorGuardado(res, error, "Error al actualizar la transacción");
   }
 };
 
@@ -95,12 +119,12 @@ export const actualizarTransaccion = async (
 // ===============================
 
 export const eliminarTransaccion = async (
-  req: Request,
+  req: AuthRequest,
   res: Response
 ) => {
   try {
     const transaccion =
-      await Transaction.findById(req.params.id);
+      await Transaction.findOne({ _id: req.params.id, userId: req.userId });
 
     if (!transaccion) {
       return res.status(404).json({

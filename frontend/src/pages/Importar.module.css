@@ -1,0 +1,29 @@
+.page { max-width: 1100px; padding: 28px clamp(16px, 3vw, 36px) 48px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 14px; }
+.steps { margin: 0; padding-left: 20px; color: var(--text-2); font-size: 0.875rem; line-height: 1.6; }
+.picker { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.picker > :first-child { flex: 1 1 280px; }
+.notes { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 12px 14px; border-radius: 10px; background: #fdf3e0; color: #7a4f08; font-size: 0.8125rem; list-style: none; }
+.notes li { display: flex; gap: 8px; align-items: flex-start; }
+.info { margin: 0; padding: 12px 14px; border-radius: 10px; background: var(--info-soft, #e8f0f7); color: #24506f; font-size: 0.8125rem; line-height: 1.5; }
+.ordenes { list-style: none; margin: 0; padding: 0; }
+.orden { border-top: 1px solid var(--border); }
+.orden:first-child { border-top: 0; }
+.orden summary { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.4fr) auto auto; gap: 12px; align-items: center; padding: 12px 16px; cursor: pointer; list-style: none; }
+.orden summary::-webkit-details-marker { display: none; }
+.orden summary:hover { background: var(--surface-hover, #f7f8f4); }
+.num { font-family: var(--font-mono, "IBM Plex Mono", monospace); font-size: 0.8125rem; color: var(--brand); font-weight: 500; }
+.sub { display: block; color: var(--text-2); font-size: 0.75rem; }
+.monto { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; }
+.cuerpo { padding: 0 16px 16px; display: flex; flex-direction: column; gap: 10px; }
+.errores, .avisos { margin: 0; padding: 10px 12px 10px 28px; border-radius: 8px; font-size: 0.8125rem; line-height: 1.5; }
+.errores { background: #fbece9; color: #9a2e1f; }
+.avisos { background: #fdf3e0; color: #7a4f08; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
+.padded { padding: 16px; }
+
+@media (max-width: 640px) {
+  .page { padding: 20px 16px 36px; }
+  .orden summary { grid-template-columns: minmax(0, 1fr) auto; }
+  .orden summary > :nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+}

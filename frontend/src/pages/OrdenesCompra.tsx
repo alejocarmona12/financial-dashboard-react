@@ -1,65 +1,73 @@
-import { useEffect, useState } from "react";
-import {  ArrowLeft,Plus, Search } from "lucide-react";
-import { useNavigate } from "react-router-dom";
-import { FileText } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { CheckCircle2, Clock, FileSpreadsheet, FileText, Plus, ReceiptText, RefreshCw, SearchX } from "lucide-react";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import styles from "./OrdenesCompra.module.css";
-import ResumenCard from "../components/ResumenCard/ResumenCard";
 import TablaOrdenes from "../components/TablaOrdenes/TablaOrdenes";
 import ModalNuevaOrden from "../components/ModalNuevaOrden/ModalNuevaOrden";
 import ModalDetalleOrden from "../components/ModalDetalleOrden/ModalDetalleOrden";
-import ModalFactura from "../components/ModalFactura/ModalFactura";
 import type { Orden, EstadoOrden } from "../types/Orden";
-import {
-  obtenerOrdenes,
-  eliminarOrden,
-  subirFactura,
-} from "../services/OrdenService";
+import { obtenerOrdenes, eliminarOrden } from "../services/OrdenService";
+import { Button, Card, EmptyState, ErrorMessage, KpiCard, PageHeader, SearchInput, Skeleton, layout, useFeedback } from "../components/ui";
+import { formatMoney } from "../utils/format";
+import { getErrorMessage } from "../utils/errors";
+
+const ESTADOS: Array<"Todas" | EstadoOrden> = ["Todas", "Pendiente", "Facturada", "Cobrada", "Cancelada"];
 
 export default function OrdenesCompra() {
+  const navigate = useNavigate();
+  const { notify, confirm } = useFeedback();
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [ordenes, setOrdenes] = useState<Orden[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [openModal, setOpenModal] = useState(false);
   const [openDetalle, setOpenDetalle] = useState(false);
-  const [openFactura, setOpenFactura] = useState(false);
-  const navigate = useNavigate();
-  const [ordenes, setOrdenes] = useState<Orden[]>([]);
-
-  const [ordenSeleccionada, setOrdenSeleccionada] =
-    useState<Orden | null>(null);
-
-  const [ordenFactura, setOrdenFactura] =
-    useState<Orden | null>(null);
-
-  const [loading, setLoading] = useState(true);
-
+  const [ordenSeleccionada, setOrdenSeleccionada] = useState<Orden | null>(null);
   const [busqueda, setBusqueda] = useState("");
+  const [estadoFiltro, setEstadoFiltro] = useState<"Todas" | EstadoOrden>("Todas");
 
-  const [estadoFiltro, setEstadoFiltro] =
-    useState<"Todas" | EstadoOrden>("Todas");
-
-  // ===============================
-  // CARGAR ÓRDENES
-  // ===============================
-
-  const cargarOrdenes = async () => {
+  const cargarOrdenes = useCallback(async () => {
     try {
       setLoading(true);
-
-      const data = await obtenerOrdenes();
-
-      setOrdenes(data);
-    } catch (error) {
-      console.error("Error al obtener órdenes:", error);
+      setError("");
+      setOrdenes(await obtenerOrdenes());
+    } catch (requestError) {
+      setError(getErrorMessage(requestError, "No se pudieron cargar las órdenes de compra."));
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    cargarOrdenes();
   }, []);
 
-  // ===============================
-  // ACCIONES
-  // ===============================
+  useEffect(() => {
+    void cargarOrdenes();
+  }, [cargarOrdenes]);
+
+  useEffect(() => {
+    if (location.state?.newOrder) {
+      setOrdenSeleccionada(null);
+      setOpenModal(true);
+      window.history.replaceState({}, document.title, "/ordenes-compra");
+    }
+  }, [location.state]);
+
+  // Abre el expediente cuando se llega desde una alerta del Centro de Control.
+  useEffect(() => {
+    const ordenId = searchParams.get("open");
+    if (!ordenId || ordenes.length === 0) return;
+    const orden = ordenes.find((item) => item._id === ordenId);
+    if (orden) {
+      setOrdenSeleccionada(orden);
+      setOpenDetalle(true);
+      setSearchParams({}, { replace: true });
+    }
+  }, [ordenes, searchParams, setSearchParams]);
+
+  const nuevaOrden = () => {
+    setOrdenSeleccionada(null);
+    setOpenDetalle(false);
+    setOpenModal(true);
+  };
 
   const handleVer = (orden: Orden) => {
     setOrdenSeleccionada(orden);
@@ -72,227 +80,112 @@ export default function OrdenesCompra() {
     setOpenModal(true);
   };
 
-  const handleFactura = (orden: Orden) => {
-    setOrdenFactura(orden);
-    setOpenFactura(true);
-  };
-
   const handleEliminar = async (orden: Orden) => {
     if (!orden._id) return;
-
-    const confirmar = window.confirm(
-      `¿Desea eliminar la orden ${orden.numero}?`
-    );
-
-    if (!confirmar) return;
+    const ok = await confirm({
+      title: `¿Eliminar la orden ${orden.numero}?`,
+      message: "También se eliminan sus trabajos, facturas, cobros y retenciones cargados. Esta acción no se puede deshacer.",
+      confirmLabel: "Eliminar orden",
+      tone: "danger",
+    });
+    if (!ok) return;
 
     try {
       await eliminarOrden(orden._id);
-
-      alert("Orden eliminada correctamente");
-
-      cargarOrdenes();
-    } catch (error) {
-      console.error(error);
-
-      alert("Error al eliminar la orden");
+      notify({ type: "success", title: "Orden eliminada", message: `La orden ${orden.numero} se eliminó.` });
+      void cargarOrdenes();
+    } catch (requestError) {
+      notify({ type: "error", title: "No se pudo eliminar la orden", message: getErrorMessage(requestError, "Intentá de nuevo en unos minutos.") });
     }
   };
 
-  const guardarFactura = async (
-    archivo: File,
-    fecha: string
-  ) => {
-    if (!ordenFactura?._id) return;
+  const ordenesFiltradas = useMemo(() => {
+    const termino = busqueda.trim().toLowerCase();
+    return ordenes.filter((orden) => {
+      const coincideBusqueda = !termino || [orden.numero, orden.cliente, orden.finca ?? ""].some((valor) => valor.toLowerCase().includes(termino));
+      const coincideEstado = estadoFiltro === "Todas" || orden.estado === estadoFiltro;
+      return coincideBusqueda && coincideEstado;
+    });
+  }, [ordenes, busqueda, estadoFiltro]);
 
-    try {
-      await subirFactura(
-        ordenFactura._id,
-        archivo,
-        fecha
-      );
+  const resumen = useMemo(() => {
+    const porEstado = (estado: EstadoOrden) => ordenes.filter((orden) => orden.estado === estado);
+    const suma = (lista: Orden[]) => lista.reduce((acc, orden) => acc + orden.total, 0);
+    const pendientes = porEstado("Pendiente");
+    const facturadas = porEstado("Facturada");
+    const cobradas = porEstado("Cobrada");
+    return { pendientes, facturadas, cobradas, suma, activas: ordenes.filter((orden) => orden.estado !== "Cancelada") };
+  }, [ordenes]);
 
-      await cargarOrdenes();
-
-      alert("Factura subida correctamente");
-
-      setOpenFactura(false);
-      setOrdenFactura(null);
-    } catch (error) {
-      console.error(error);
-
-      alert("Error al subir la factura");
-    }
+  const hayFiltros = busqueda.trim() !== "" || estadoFiltro !== "Todas";
+  const limpiarFiltros = () => {
+    setBusqueda("");
+    setEstadoFiltro("Todas");
   };
 
-  // ===============================
-  // FILTROS
-  // ===============================
-
-  const ordenesFiltradas = ordenes.filter((orden) => {
-    const coincideBusqueda =
-      orden.numero
-        .toLowerCase()
-        .includes(busqueda.toLowerCase()) ||
-      orden.cliente
-        .toLowerCase()
-        .includes(busqueda.toLowerCase());
-
-    const coincideEstado =
-      estadoFiltro === "Todas" ||
-      orden.estado === estadoFiltro;
-
-    return coincideBusqueda && coincideEstado;
-  });
-
-  // ===============================
-  // TARJETAS
-  // ===============================
-
-  const pendientes = ordenes.filter(
-    (o) => o.estado === "Pendiente"
-  ).length;
-
-  const facturadas = ordenes.filter(
-    (o) => o.estado === "Facturada"
-  ).length;
-
-  const cobradas = ordenes.filter(
-    (o) => o.estado === "Cobrada"
-  ).length;
-
-  const montoTotal = ordenes.reduce(
-    (acc, orden) => acc + orden.total,
-    0
-  );
+  const detalle = (lista: Orden[]) => (lista.length > 0 ? formatMoney(resumen.suma(lista)) : "Sin órdenes en este estado");
 
   return (
-    
-    <div className={styles.container}>
-      <button
-        className={styles.backButton}
-        onClick={() => navigate("/dashboard")}
-      >
-      <ArrowLeft size={18} />
-      Volver al Dashboard
-    </button>
-          {/* HEADER */}
+    <div className={styles.page}>
+      <PageHeader
+        breadcrumbs={[{ label: "Comercial" }, { label: "Órdenes de compra" }]}
+        title="Órdenes de compra"
+        description="Cada orden reúne sus trabajos, facturas, cobros y retenciones."
+        actions={
+          <>
+            <Button variant="secondary" icon={<FileSpreadsheet size={18} />} onClick={() => navigate("/importar")}>Importar planilla</Button>
+            <Button icon={<Plus size={18} />} onClick={nuevaOrden}>Nueva orden</Button>
+          </>
+        }
+      />
 
-      <div className={styles.header}>
-  <div className={styles.headerInfo}>
-  <h1 className={styles.title}>
-      <FileText size={34} />
-      Órdenes de Compra
-</h1>
+      {loading && ordenes.length === 0 ? (
+        <Card><Skeleton lines={6} label="Cargando órdenes…" /></Card>
+      ) : error ? (
+        <div className={styles.stack}>
+          <ErrorMessage>{error}</ErrorMessage>
+          <div><Button variant="secondary" icon={<RefreshCw size={16} />} onClick={() => void cargarOrdenes()}>Reintentar</Button></div>
+        </div>
+      ) : ordenes.length === 0 ? (
+        <Card>
+          <EmptyState
+            icon={<FileText size={22} />}
+            title="Todavía no hay órdenes de compra"
+            description="Cargá la primera orden para empezar a registrar trabajos, facturas y cobros."
+            action={<Button icon={<Plus size={18} />} onClick={nuevaOrden}>Nueva orden</Button>}
+          />
+        </Card>
+      ) : (
+        <div className={styles.stack}>
+          <section className={styles.kpis} aria-label="Resumen de órdenes">
+            <KpiCard label="Sin facturar" value={resumen.pendientes.length} detail={detalle(resumen.pendientes)} tone="warning" icon={<Clock size={16} />} />
+            <KpiCard label="Facturadas" value={resumen.facturadas.length} detail={detalle(resumen.facturadas)} tone="info" icon={<ReceiptText size={16} />} />
+            <KpiCard label="Cobradas" value={resumen.cobradas.length} detail={detalle(resumen.cobradas)} tone="positive" icon={<CheckCircle2 size={16} />} />
+            <KpiCard label="Total en órdenes" value={formatMoney(resumen.suma(resumen.activas))} detail={`${resumen.activas.length} ${resumen.activas.length === 1 ? "orden activa" : "órdenes activas"} (sin canceladas)`} tone="brand" icon={<FileText size={16} />} />
+          </section>
 
-    <p className={styles.subtitle}>
-      Administrá todas las órdenes de compra de la empresa.
-    </p>
-  </div>
+          <Card flush>
+            <div className={layout.filterBar}>
+              <SearchInput value={busqueda} onChange={setBusqueda} placeholder="Buscar por número, cliente o finca" label="Buscar órdenes" />
+              <select className={layout.filterSelect} value={estadoFiltro} onChange={(event) => setEstadoFiltro(event.target.value as "Todas" | EstadoOrden)} aria-label="Filtrar por estado">
+                {ESTADOS.map((estado) => <option key={estado} value={estado}>{estado === "Todas" ? "Todos los estados" : estado}</option>)}
+              </select>
+              <span className={layout.resultCount}>{ordenesFiltradas.length} de {ordenes.length}</span>
+            </div>
 
-  <button
-    className={styles.newButton}
-    onClick={() => {
-      setOrdenSeleccionada(null);
-      setOpenDetalle(false);
-      setOpenModal(true);
-    }}
-  >
-    <Plus size={18} />
-    Nueva Orden
-  </button>
-</div>
-
-      {/* TARJETAS */}
-
-      <div className={styles.cards}>
-        <ResumenCard
-          titulo="Pendientes"
-          valor={pendientes}
-          color="#ffc107"
-        />
-
-        <ResumenCard
-          titulo="Facturadas"
-          valor={facturadas}
-          color="#00f0ff"
-        />
-
-        <ResumenCard
-          titulo="Cobradas"
-          valor={cobradas}
-          color="#05ffc3"
-        />
-
-        <ResumenCard
-          titulo="Monto Total"
-          valor={`$${montoTotal.toLocaleString("es-AR")}`}
-          color="#ffffff"
-        />
-      </div>
-
-      {/* FILTROS */}
-
-      {/* FILTROS */}
-
-<div className={styles.filters}>
-  <div className={styles.search}>
-    <Search size={18} />
-
-    <input
-      type="text"
-      placeholder="Buscar por cliente o número..."
-      value={busqueda}
-      onChange={(e) =>
-        setBusqueda(e.target.value)
-      }
-    />
-
-    {busqueda && (
-      <button
-        className={styles.clear}
-        onClick={() => setBusqueda("")}
-      >
-        ✕
-      </button>
-    )}
-  </div>
-
-  <select
-    value={estadoFiltro}
-    onChange={(e) =>
-      setEstadoFiltro(
-        e.target.value as "Todas" | EstadoOrden
-      )
-    }
-  >
-    <option value="Todas">Todas</option>
-    <option value="Pendiente">Pendiente</option>
-    <option value="Facturada">Facturada</option>
-    <option value="Cobrada">Cobrada</option>
-    <option value="Cancelada">Cancelada</option>
-  </select>
-</div>
-
-      {/* TABLA */}
-
-      {loading ? (
-  <div className={styles.loading}>
-    <div className={styles.spinner}></div>
-
-    <span>Cargando órdenes...</span>
-  </div>
-) : (
-  <TablaOrdenes
-    ordenes={ordenesFiltradas}
-    onVer={handleVer}
-    onEditar={handleEditar}
-    onFactura={handleFactura}
-    onEliminar={handleEliminar}
-  />
-)}
-
-      {/* MODAL NUEVA / EDITAR */}
+            {ordenesFiltradas.length === 0 ? (
+              <EmptyState
+                icon={<SearchX size={20} />}
+                title="No hay órdenes que coincidan"
+                description="Probá con otro término de búsqueda o cambiá el filtro de estado."
+                action={hayFiltros ? <Button variant="secondary" onClick={limpiarFiltros}>Limpiar filtros</Button> : undefined}
+              />
+            ) : (
+              <TablaOrdenes ordenes={ordenesFiltradas} onVer={handleVer} onEditar={handleEditar} onEliminar={handleEliminar} />
+            )}
+          </Card>
+        </div>
+      )}
 
       <ModalNuevaOrden
         open={openModal}
@@ -304,22 +197,11 @@ export default function OrdenesCompra() {
         onSuccess={cargarOrdenes}
       />
 
-      {/* MODAL FACTURA */}
-
-      <ModalFactura
-        open={openFactura}
-        onClose={() => {
-          setOpenFactura(false);
-          setOrdenFactura(null);
-        }}
-        onGuardar={guardarFactura}
-      />
-
-      {/* MODAL DETALLE */}
-
       <ModalDetalleOrden
         open={openDetalle}
         orden={ordenSeleccionada}
+        onEditar={handleEditar}
+        onChanged={cargarOrdenes}
         onClose={() => {
           setOpenDetalle(false);
           setOrdenSeleccionada(null);

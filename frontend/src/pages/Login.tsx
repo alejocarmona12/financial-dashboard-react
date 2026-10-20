@@ -1,98 +1,51 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import axios from "axios";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import api from "../services/Api";
+import AuthLayout from "../components/Layout/AuthLayout";
+import { Button, ErrorMessage, TextField } from "../components/ui";
+import { getErrorMessage } from "../utils/errors";
 import styles from "./Login.module.css";
 
 const Login = () => {
   const navigate = useNavigate();
-  const [email, setEmail] = useState<string>("");
-  const [password, setPassword] = useState<string>("");
+  const [searchParams] = useSearchParams();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const sessionExpired = searchParams.get("sesion") === "expirada";
 
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault(); // Detiene la recarga de la página
-
-    // Alerta de control: si no sale este cartel, el HTML está bloqueando la función
-    alert("Intentando conectar con el servidor...");
-
+    e.preventDefault();
+    setError("");
+    setLoading(true);
     try {
-      const response = await api.post("/auth/login", {
-        email,
-        password,
-      });
-
-      // Guardamos credenciales
+      const response = await api.post("/auth/login", { email: email.trim(), password });
       localStorage.setItem("token", response.data.token);
-      const sessionData = { email: email, token: response.data.token };
+      const sessionData = { email: response.data.email ?? email, name: response.data.name ?? "" };
       localStorage.setItem("auth", JSON.stringify(sessionData));
-
-      // Navegamos al panel principal
       navigate("/dashboard");
-    } catch (error) {
-      if (axios.isAxiosError(error)) {
-        alert(error.response?.data?.message || "Error al iniciar sesión");
-      } else {
-        alert("Ocurrió un error inesperado");
-      }
+    } catch (requestError) {
+      setError(getErrorMessage(requestError, "No se pudo iniciar sesión."));
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <div className={styles.authWrapper}>
-      <div className={styles.authCard}>
-        <div className={styles.authHeader}>
-          <h1>Iniciar Sesión</h1>
-          <p>Ingresá al panel de control financiero</p>
-        </div>
-
-        {/* El evento onSubmit DEBE estar estrictamente en la etiqueta form */}
-        <form onSubmit={handleLogin}>
-          <div className={styles.formGroup}>
-            <label htmlFor="email">Correo Electrónico</label>
-            <input
-              id="email"
-              type="email"
-              placeholder="tu@email.com"
-              value={email}
-              required
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                setEmail(e.target.value)
-              }
-            />
-          </div>
-
-          <div className={styles.formGroup}>
-            <label htmlFor="password">Contraseña</label>
-            <input
-              id="password"
-              type="password"
-              placeholder="••••••••"
-              value={password}
-              required
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                setPassword(e.target.value)
-              }
-            />
-          </div>
-
-          {/* Botón nativo de envío - gatilla el onSubmit del formulario */}
-          <button type="submit" className={styles.btnAuth}>
-            Ingresar
-          </button>
-        </form>
-
-        <div className={styles.authFooter}>
-          <p>¿No tenés cuenta?</p>
-          <button
-            type="button"
-            className={styles.btnSecondary}
-            onClick={() => navigate("/register")}
-          >
-            Crear cuenta
-          </button>
-        </div>
-      </div>
-    </div>
+    <AuthLayout
+      title="Iniciar sesión"
+      description="Ingresá con tu cuenta para acceder al sistema de gestión."
+      footer={<>¿No tenés cuenta? <Link to="/register">Crear una cuenta</Link></>}
+    >
+      {sessionExpired && !error && <p className={styles.notice} role="status">Tu sesión venció. Volvé a ingresar para continuar.</p>}
+      {error && <ErrorMessage>{error}</ErrorMessage>}
+      <form className={styles.form} onSubmit={handleLogin}>
+        <TextField label="Correo electrónico" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="tu@email.com" />
+        <TextField label="Contraseña" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <Button type="submit" loading={loading} className={styles.submit}>Ingresar</Button>
+      </form>
+    </AuthLayout>
   );
 };
 

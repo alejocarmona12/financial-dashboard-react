@@ -1,0 +1,87 @@
+.title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.title svg {
+  color: var(--brand);
+}
+
+.actions,
+.emptyActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.emptyActions {
+  justify-content: center;
+}
+
+.padded {
+  padding: 20px;
+}
+
+.inactive td {
+  color: var(--text-muted);
+}
+
+.preview {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.preview li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  font-size: 0.875rem;
+}
+
+.preview li + li {
+  border-top: 1px solid var(--border);
+}
+
+.preview small {
+  flex: none;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.previewExists span {
+  color: var(--text-muted);
+}
+
+.history {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-muted, var(--bg));
+  font-size: 0.8125rem;
+}
+
+.history h4 {
+  margin: 0 0 8px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.history ul {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}

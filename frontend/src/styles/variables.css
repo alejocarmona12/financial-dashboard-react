@@ -1,64 +1,102 @@
+/* =====================================================================
+   SISTEMA VISUAL — Ledesma · Poda y Servicios
+   Colores tomados del logo. Usá siempre estos tokens en lugar de valores
+   sueltos para que todas las pantallas se vean coherentes.
+   ===================================================================== */
 :root {
+  /* Navegación (fondo oscuro como el del logo) */
+  --sidebar-bg: #0f1411;
+  --sidebar-hover: #1b231d;
+  --sidebar-active: #232d25;
+  --sidebar-border: #1f2821;
+  --sidebar-text: #c9d1c7;
+  --sidebar-muted: #7e8a7f;
 
-    /* =========================
-        COLORES
-    ========================= */
-  
-    --bg-main: #f4f7fc;
-    --bg-card: #ffffff;
-    --bg-input: #ffffff;
-    --bg-hover: #f4f7ff;
-    --bg-table-header: #f7f9fd;
-  
-    --text-main: #172554;
-    --text-muted: #71809b;
-    --text-light: #34435f;
-  
-    --primary: #3156c9;
-    --primary-hover: #2547af;
-  
-    --success: #1ca76f;
-    --danger: #e35d6a;
-    --info: #4f7ff0;
-    --warning: #e7a720;
-  
-    /* =========================
-        BORDES
-    ========================= */
-  
-    --border: rgba(77, 98, 137, .14);
-    --border-glow: 1px solid var(--border);
-  
-    /* =========================
-        SHADOWS
-    ========================= */
-  
-    --shadow-sm: 0 4px 12px rgba(30, 51, 87, .07);
-    --shadow-md: 0 12px 24px rgba(30, 51, 87, .08);
-    --shadow-card: var(--shadow-md);
-    --shadow-lg: 0 18px 32px rgba(30, 51, 87, .14);
-  
-    /* =========================
-        RADIUS
-    ========================= */
-  
-    --radius-sm:10px;
-    --radius:16px;
-    --radius-lg:24px;
-  
-    /* =========================
-        SPACING
-    ========================= */
-  
-    --space-xs:.5rem;
-    --space-sm:1rem;
-    --space-md:1.5rem;
-    --space-lg:2rem;
-    --space-xl:3rem;
-  
-    /* =========================
-        TRANSITIONS
-    ========================= */
-  
-    --transition: .2s ease;
-  }
+  /* Marca */
+  --brand: #47641f;          /* verde de cultivo: acciones principales */
+  --brand-hover: #3a5219;
+  --brand-soft: #eef2e6;
+  --brand-ring: #e3ead5;
+  --accent: #d39317;         /* amarillo maquinaria: solo detalles */
+
+  /* Superficies y texto */
+  --bg-app: #f5f6f2;
+  --surface: #ffffff;
+  --surface-muted: #f8f9f6;
+  --border-color: #e2e5dd;
+  --border-strong: #d5d9cf;
+  --border-control: #8a9389; /* bordes de campos: contraste 3:1 sobre blanco (WCAG 1.4.11) */
+  --divider: #eef0ea;
+  --text: #1a201b;
+  --text-2: #5e695f;
+  --text-disabled: #9aa59b;
+
+  /* Estados (texto oscuro sobre fondo suave + punto de color) */
+  --success: #1e7a52;
+  --success-soft: #e6f2ec;
+  --success-text: #17603f;
+  --danger: #c23b2a;
+  --danger-soft: #fbece9;
+  --danger-text: #9a2e1f;
+  --warning: #9a610b;
+  --warning-soft: #fdf3e0;
+  --warning-text: #7a4f08;
+  --warning-dot: #d39317;
+  --info: #2d6187;
+  --info-soft: #e8f0f7;
+  --info-text: #24506f;
+  --neutral-soft: #eef0ea;
+  --neutral-text: #4a544b;
+  --neutral-dot: #8a948b;
+
+  /* Gráficos */
+  --chart-income: #47641f;
+  --chart-expense: #e3a592;
+
+  /* Tipografía */
+  --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --text-xs: 11.5px;
+  --text-sm: 12.5px;
+  --text-base: 14px;
+  --text-lg: 16px;
+  --text-xl: 22px;
+  --text-2xl: 26px;
+
+  /* Bordes, sombras y espacios */
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+  --shadow-sm: 0 1px 2px rgba(26, 32, 27, 0.06);
+  --shadow-md: 0 4px 14px rgba(26, 32, 27, 0.07);
+  --shadow-lg: 0 18px 44px rgba(15, 20, 17, 0.18);
+  --focus-ring: 0 0 0 3px var(--brand-ring);
+  --space-xs: 0.5rem;
+  --space-sm: 1rem;
+  --space-md: 1.5rem;
+  --space-lg: 2rem;
+  --space-xl: 3rem;
+  --transition: 0.16s ease;
+  --sidebar-width: 248px;
+
+  /* ---------------------------------------------------------------
+     Alias de compatibilidad: los módulos que todavía no se rediseñaron
+     usan estos nombres. Apuntan a la paleta nueva para que todo el
+     sistema cambie de color sin romper nada. Se eliminarán al migrar
+     cada módulo.
+     --------------------------------------------------------------- */
+  --bg-main: var(--bg-app);
+  --bg-card: var(--surface);
+  --bg-input: var(--surface);
+  --bg-hover: var(--surface-muted);
+  --bg-table-header: var(--surface-muted);
+  --text-main: var(--text);
+  --text-muted: var(--text-2);
+  --text-light: var(--text);
+  --primary: var(--brand);
+  --primary-hover: var(--brand-hover);
+  --border: var(--border-color);
+  --border-glow: 1px solid var(--border-color);
+  --shadow-card: var(--shadow-sm);
+}

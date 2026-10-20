@@ -1,40 +1,43 @@
-import {
-  Bar,
-  BarChart,
-  Cell,
-  Legend,
-  Line,
-  LineChart,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { FinancialRecord } from "../../types/FinancialRecord";
+import { Card, EmptyState } from "../ui";
+import { formatMoney } from "../../utils/format";
 import styles from "./FinancialCharts.module.css";
 
-const monthNames = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
-const colors = ["#3156c9", "#e7a720", "#e35d6a", "#1ca76f", "#7c5ce0", "#3c98c9"];
+const MONTHS = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+// Paleta de la marca para categorías (verde, ámbar, azul acero, terracota, oliva, gris).
+const COLORS = ["#47641f", "#d39317", "#2d6187", "#c2593f", "#7c8f5a", "#8a948b"];
+const INCOME = "#47641f";
+const EXPENSE = "#e3a592";
 
-const money = (value: number) =>
-  value.toLocaleString("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 });
+const compact = (value: number) =>
+  Math.abs(value) >= 1_000_000 ? `$${(value / 1_000_000).toLocaleString("es-AR", { maximumFractionDigits: 1 })} M` : Math.abs(value) >= 1_000 ? `$${Math.round(value / 1_000)} k` : `$${value}`;
 
 interface Props {
   records: FinancialRecord[];
+  year: number;
 }
 
-export default function FinancialCharts({ records }: Props) {
-  const currentYear = new Date().getFullYear().toString();
-  const yearRecords = records.filter((record) => record.date.slice(0, 4) === currentYear);
-  const monthly = monthNames.map((name, index) => {
+export default function FinancialCharts({ records, year }: Props) {
+  const yearKey = String(year);
+  const yearRecords = records.filter((record) => record.date.slice(0, 4) === yearKey);
+
+  if (yearRecords.length === 0) {
+    return (
+      <Card title={`Resumen anual ${year}`}>
+        <EmptyState title={`Sin movimientos en ${year}`} description="Los gráficos se generan cuando hay ingresos o gastos registrados en el año." />
+      </Card>
+    );
+  }
+
+  const monthly = MONTHS.map((name, index) => {
     const month = String(index + 1).padStart(2, "0");
     const monthRecords = yearRecords.filter((record) => record.date.slice(5, 7) === month);
     const ingresos = monthRecords.filter((record) => record.type === "income").reduce((total, record) => total + record.amount, 0);
     const gastos = monthRecords.filter((record) => record.type === "expense").reduce((total, record) => total + record.amount, 0);
-    return { name, ingresos, gastos, balance: ingresos - gastos };
+    return { name, ingresos, gastos, resultado: ingresos - gastos };
   });
+
   const expensesByCategory = Object.entries(
     yearRecords
       .filter((record) => record.type === "expense")
@@ -42,26 +45,59 @@ export default function FinancialCharts({ records }: Props) {
         totals[record.category] = (totals[record.category] ?? 0) + record.amount;
         return totals;
       }, {})
-  ).map(([name, value]) => ({ name, value }));
+  )
+    .map(([name, value]) => ({ name, value }))
+    .sort((a, b) => b.value - a.value);
 
-  if (records.length === 0) {
-    return <section className={styles.empty}>Todavía no hay movimientos para generar estadísticas.</section>;
-  }
+  const tooltip = { formatter: (value: unknown) => formatMoney(Number(value), 2), contentStyle: { borderRadius: 8, border: "1px solid #e2e5dd", fontSize: 13 } };
 
   return (
-    <section className={styles.grid}>
-      <article className={`${styles.card} ${styles.wide}`}>
-        <div className={styles.heading}><div><span>Visión anual</span><h2>Evolución del balance</h2></div></div>
-        <div className={styles.chart}><ResponsiveContainer width="100%" height="100%"><LineChart data={monthly}><XAxis dataKey="name" tickLine={false} axisLine={false} /><YAxis tickFormatter={(value) => `$${Number(value) / 1000}k`} tickLine={false} axisLine={false} /><Tooltip formatter={(value) => money(Number(value))} /><Line type="monotone" dataKey="balance" name="Balance" stroke="#3156c9" strokeWidth={3} dot={false} /></LineChart></ResponsiveContainer></div>
-      </article>
-      <article className={styles.card}>
-        <div className={styles.heading}><div><span>Comparativo</span><h2>Ingresos vs gastos</h2></div></div>
-        <div className={styles.chart}><ResponsiveContainer width="100%" height="100%"><BarChart data={monthly}><XAxis dataKey="name" tickLine={false} axisLine={false} /><YAxis hide /><Tooltip formatter={(value) => money(Number(value))} /><Legend /><Bar dataKey="ingresos" name="Ingresos" fill="#1ca76f" radius={[4, 4, 0, 0]} /><Bar dataKey="gastos" name="Gastos" fill="#e35d6a" radius={[4, 4, 0, 0]} /></BarChart></ResponsiveContainer></div>
-      </article>
-      <article className={styles.card}>
-        <div className={styles.heading}><div><span>Costos</span><h2>Distribución de gastos</h2></div></div>
-        <div className={styles.chart}><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={expensesByCategory} dataKey="value" nameKey="name" innerRadius={58} outerRadius={85} paddingAngle={3}>{expensesByCategory.map((item, index) => <Cell key={item.name} fill={colors[index % colors.length]} />)}</Pie><Tooltip formatter={(value) => money(Number(value))} /><Legend /></PieChart></ResponsiveContainer></div>
-      </article>
-    </section>
+    <div className={styles.grid}>
+      <Card className={styles.wide} title="Resultado mensual" subtitle={`Ingresos menos gastos · ${year}`}>
+        <div className={styles.chart}>
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={monthly} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+              <CartesianGrid vertical={false} stroke="#eef0ea" />
+              <XAxis dataKey="name" tickLine={false} axisLine={false} fontSize={12} />
+              <YAxis tickFormatter={compact} tickLine={false} axisLine={false} fontSize={12} width={64} />
+              <Tooltip {...tooltip} />
+              <Line type="monotone" dataKey="resultado" name="Resultado" stroke={INCOME} strokeWidth={2.5} dot={false} />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+      </Card>
+      <Card title="Ingresos y gastos" subtitle={`Por mes · ${year}`}>
+        <div className={styles.chart}>
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={monthly} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+              <CartesianGrid vertical={false} stroke="#eef0ea" />
+              <XAxis dataKey="name" tickLine={false} axisLine={false} fontSize={12} />
+              <YAxis tickFormatter={compact} tickLine={false} axisLine={false} fontSize={12} width={64} />
+              <Tooltip {...tooltip} />
+              <Legend iconType="square" wrapperStyle={{ fontSize: 12 }} />
+              <Bar dataKey="ingresos" name="Ingresos" fill={INCOME} radius={[4, 4, 0, 0]} />
+              <Bar dataKey="gastos" name="Gastos" fill={EXPENSE} radius={[4, 4, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </Card>
+      <Card title="Gastos por categoría" subtitle={String(year)}>
+        {expensesByCategory.length === 0 ? (
+          <EmptyState title="Sin gastos en el año" />
+        ) : (
+          <div className={styles.chart}>
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie data={expensesByCategory} dataKey="value" nameKey="name" innerRadius={56} outerRadius={84} paddingAngle={2}>
+                  {expensesByCategory.map((item, index) => <Cell key={item.name} fill={COLORS[index % COLORS.length]} />)}
+                </Pie>
+                <Tooltip {...tooltip} />
+                <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+      </Card>
+    </div>
   );
 }

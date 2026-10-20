@@ -19,3 +19,7 @@
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# Archivos subidos por los usuarios (facturas, órdenes, certificados): nunca al repositorio
+uploads/*
+!uploads/.gitkeep

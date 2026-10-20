@@ -2,6 +2,31 @@ import api from "./Api";
 import type { FinancialRecord } from "../types/FinancialRecord";
 
 export interface DashboardSummary {
+  summary: {
+    balance: number;
+    ingresos: number;
+    gastos: number;
+    gananciaPerdida: number;
+    facturado: number;
+    cobrado: number;
+    pendienteCobro: number;
+    ocAbiertas: number;
+    combustible: number;
+    litrosCombustible: number;
+    presupuestosActivos: number;
+    presupuestosAceptados: number;
+    presupuestosEnviados: number;
+    presupuestosVencidos: number;
+  };
+  period: { month: number | "all" | "year"; year: number };
+  /** false cuando el usuario todavía no cargó ningún dato en el sistema. */
+  hasData: boolean;
+  documentosPendientesCobro: number;
+  cycle: Array<{ key: string; label: string; cantidad: number; importe: number; ruta: string }>;
+  fuel: { total: number; litros: number; cargas: number; porTipo: Array<{ tipo: string; total: number; litros: number }> };
+  attention: AttentionItem[];
+  charts: { financialByMonth: Array<{ month: number; income: number; expense: number; balance: number }> };
+  recentActivity: Array<{ id: string; title: string; type: "income" | "expense"; amount: number; category: string; date: string; source: string }>;
   facturasPendientes: number;
   ordenesPendientes: number;
   combustibleMes: number;
@@ -12,13 +37,37 @@ export interface DashboardSummary {
   gananciaOPerdida: number;
   ordenesCobradas: number;
   litrosConsumidos: number;
+  oc: {
+    totalOC: number;
+    totalFacturado: number;
+    totalCobrado: number;
+    pendienteCobro: number;
+    totalRetenciones: number;
+    iva105: number;
+    ordenesPago: number;
+    pendientes: number;
+    facturadas: number;
+    cobradas: number;
+  };
+}
+
+export interface AttentionItem {
+  tipo: "oc_pendiente" | "oc_facturada_sin_cobro" | "factura_pendiente" | "cobro_pendiente" | "presupuesto_enviado";
+  titulo: string;
+  detalle: string;
+  prioridad: "alta" | "media" | "baja";
+  importe?: number;
+  fecha?: string;
+  id: string;
+  ruta: string;
 }
 
 export const obtenerResumenDashboard = async (
-  month: string
+  month: string,
+  year?: number
 ): Promise<DashboardSummary> => {
   const response = await api.get<DashboardSummary>("/dashboard", {
-    params: { month },
+    params: { month, year },
   });
 
   return response.data;

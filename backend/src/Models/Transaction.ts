@@ -8,12 +8,19 @@ export interface ITransaction extends Document {
   description?: string;
   date: string;
   hasIVA: boolean;
-  sourceType: "manual" | "orden" | "combustible";
+  userId: mongoose.Types.ObjectId;
+  sourceType: "manual" | "orden" | "combustible" | "cobro";
   sourceId?: mongoose.Types.ObjectId;
 }
 
 const transactionSchema = new Schema(
   {
+    userId: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      index: true,
+    },
     title: {
       type: String,
       required: true,
@@ -56,7 +63,7 @@ const transactionSchema = new Schema(
     // contabilicen otra vez al sumar órdenes o cargas de combustible.
     sourceType: {
       type: String,
-      enum: ["manual", "orden", "combustible"],
+      enum: ["manual", "orden", "combustible", "cobro"],
       default: "manual",
     },
 
@@ -66,6 +73,14 @@ const transactionSchema = new Schema(
   },
   {
     timestamps: true,
+  }
+);
+
+transactionSchema.index(
+  { userId: 1, sourceType: 1, sourceId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { sourceId: { $exists: true } },
   }
 );
 

@@ -70,8 +70,8 @@ export const login = async (
       await User.findOne({ email });
 
     if (!user) {
-      return res.status(400).json({
-        message: "Usuario no existe",
+      return res.status(401).json({
+        message: "Email o contraseña incorrectos.",
       });
     }
 
@@ -82,8 +82,8 @@ export const login = async (
       );
 
     if (!isMatch) {
-      return res.status(400).json({
-        message: "Password incorrecta",
+      return res.status(401).json({
+        message: "Email o contraseña incorrectos.",
       });
     }
 

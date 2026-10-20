@@ -15,7 +15,7 @@ export interface Transaction {
 
   hasIVA: boolean;
 
-  sourceType?: "manual" | "orden" | "combustible";
+  sourceType?: "manual" | "orden" | "combustible" | "cobro";
 }
 
 export type NewTransaction = Omit<Transaction, "_id">;

@@ -5,14 +5,18 @@ import cors from "cors";
 import authRoutes from "./routes/authRoutes";
 import errorMiddleware from "./middleware/errorMiddleware";
 import ordenRoutes from "./routes/ordenRoutes"; 
-import path from "path";
 import combustibleRoutes from "./routes/combustibleRoutes";
 import  transactionRoutes from "./routes/transactionRoutes";
 import dashboardRoutes from "./routes/dashboardRoutes";
+import presupuestoRoutes from "./routes/presupuestoRoutes";
+import facturaRoutes from "./routes/facturaRoutes";
+import configuracionRoutes from "./routes/configuracionRoutes";
+import trabajoRoutes from "./controllers/trabajoController";
+import importacionRoutes from "./controllers/importacionController";
+import cobroRoutes from "./controllers/cobroController";
 
 
 dotenv.config();
-console.log(process.env.MONGO_URI);
 
 const app = express();   
 
@@ -41,15 +45,19 @@ app.use((req, res, next) => {
 });
 
 app.use(express.json());
-app.use(
-  "/uploads",
-  express.static(path.join(process.cwd(), "uploads"))
-);
+// Los PDFs ya no se sirven públicamente: se descargan desde rutas protegidas
+// que verifican que el archivo pertenezca al usuario autenticado.
 app.use("/api/auth", authRoutes);
 app.use("/api/transactions", transactionRoutes);
 app.use("/api/ordenes", ordenRoutes);
 app.use("/api/combustible", combustibleRoutes);
 app.use("/api/dashboard", dashboardRoutes);
+app.use("/api/presupuestos", presupuestoRoutes);
+app.use("/api/facturas", facturaRoutes);
+app.use("/api/configuracion", configuracionRoutes);
+app.use("/api/trabajos", trabajoRoutes);
+app.use("/api/importacion", importacionRoutes);
+app.use("/api/cobros", cobroRoutes);
 
 
 

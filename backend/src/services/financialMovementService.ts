@@ -1,10 +1,12 @@
-import type { Types } from "mongoose";
+import { Types } from "mongoose";
 import Transaction from "../Models/Transaction";
+import Cobro from "../Models/Cobro";
 
-type FinancialSource = "orden" | "combustible";
+type FinancialSource = "orden" | "combustible" | "cobro";
 
 interface SourceMovement {
   _id: Types.ObjectId;
+  userId: Types.ObjectId;
   date: Date;
   amount: number;
   title: string;
@@ -20,7 +22,7 @@ const syncMovement = async (
   movement: SourceMovement
 ) => {
   await Transaction.findOneAndUpdate(
-    { sourceType, sourceId: movement._id },
+    { userId: movement.userId, sourceType, sourceId: movement._id },
     {
       title: movement.title,
       amount: movement.amount,
@@ -31,6 +33,7 @@ const syncMovement = async (
       hasIVA: false,
       sourceType,
       sourceId: movement._id,
+      userId: movement.userId,
     },
     { upsert: true, new: true, setDefaultsOnInsert: true }
   );
@@ -38,6 +41,7 @@ const syncMovement = async (
 
 export const syncCombustibleMovement = async (carga: {
   _id: Types.ObjectId;
+  userId: Types.ObjectId;
   fecha: Date;
   total: number;
   equipo: string;
@@ -45,6 +49,7 @@ export const syncCombustibleMovement = async (carga: {
 }) =>
   syncMovement("combustible", {
     _id: carga._id,
+    userId: carga.userId,
     date: carga.fecha,
     amount: carga.total,
     title: `Combustible · ${carga.equipo}`,
@@ -55,19 +60,34 @@ export const syncCombustibleMovement = async (carga: {
 
 export const syncOrdenMovement = async (orden: {
   _id: Types.ObjectId;
+  userId: Types.ObjectId;
   estado: string;
   fechaCobro?: Date | null;
   total: number;
   numero: string;
   cliente: string;
 }) => {
-  if (orden.estado !== "Cobrada" || !orden.fechaCobro) {
-    await Transaction.deleteOne({ sourceType: "orden", sourceId: orden._id });
+  // Si la orden ya tiene cobros acreditados, el ingreso real está en esos
+  // cobros (importe neto en banco). No se vuelve a registrar el total de la
+  // orden: eso duplicaba el ingreso al editar una orden ya cobrada.
+  const tieneCobrosAcreditados = await Cobro.exists({
+    userId: orden.userId,
+    estado: "Acreditado",
+    $or: [{ ordenId: orden._id }, { "aplicaciones.ordenId": orden._id }],
+  });
+
+  if (orden.estado !== "Cobrada" || !orden.fechaCobro || tieneCobrosAcreditados) {
+    await Transaction.deleteOne({
+      userId: orden.userId,
+      sourceType: "orden",
+      sourceId: orden._id,
+    });
     return;
   }
 
   await syncMovement("orden", {
     _id: orden._id,
+    userId: orden.userId,
     date: orden.fechaCobro,
     amount: orden.total,
     title: `Cobro orden ${orden.numero}`,
@@ -77,9 +97,45 @@ export const syncOrdenMovement = async (orden: {
   });
 };
 
+// El ingreso se registra únicamente cuando el dinero queda acreditado. La OC
+// y la factura son documentos comerciales, no movimientos contables.
+export const syncCobroMovement = async (cobro: {
+  _id: Types.ObjectId;
+  userId: Types.ObjectId;
+  ordenId?: Types.ObjectId | null;
+  aplicaciones?: Array<{ ordenId?: Types.ObjectId | null }>;
+  numeroOrdenPago: string;
+  cliente?: string | null;
+  fecha: Date;
+  fechaAcreditacion?: Date | null;
+  netoCobrado: number;
+  estado: string;
+}) => {
+  if (cobro.estado !== "Acreditado" || !cobro.fechaAcreditacion) {
+    await deleteSourceMovement("cobro", cobro._id, cobro.userId);
+    return;
+  }
+  // Las órdenes pagadas no registran ingreso propio: el ingreso es esta transferencia.
+  const ordenes = new Set<string>();
+  if (cobro.ordenId) ordenes.add(String(cobro.ordenId));
+  for (const a of cobro.aplicaciones ?? []) if (a.ordenId) ordenes.add(String(a.ordenId));
+  for (const id of ordenes) await deleteSourceMovement("orden", new Types.ObjectId(id), cobro.userId);
+  await syncMovement("cobro", {
+    _id: cobro._id,
+    userId: cobro.userId,
+    date: cobro.fechaAcreditacion,
+    amount: cobro.netoCobrado,
+    title: `Cobro acreditado ${cobro.numeroOrdenPago}`,
+    category: "Cobros de órdenes",
+    description: cobro.cliente ? `Transferencia de ${cobro.cliente} (neto de retenciones)` : "Importe neto acreditado en banco",
+    type: "income",
+  });
+};
+
 export const deleteSourceMovement = async (
   sourceType: FinancialSource,
-  sourceId: Types.ObjectId
+  sourceId: Types.ObjectId,
+  userId: Types.ObjectId
 ) => {
-  await Transaction.deleteOne({ sourceType, sourceId });
+  await Transaction.deleteOne({ userId, sourceType, sourceId });
 };

@@ -1,98 +1,53 @@
-import {
-  Eye,
-  Pencil,
-  Trash2,
-  FileText,
-} from "lucide-react";
-
-import EstadoOrden from "../EstadoOrden/EstadoOrden";
-import styles from "./TablaOrdenes.module.css";
+import { Eye, Pencil, Trash2 } from "lucide-react";
+import { Button, EnlaceCorreo, StatusBadge, Table, cell } from "../ui";
 import type { Orden } from "../../types/Orden";
-import { formatearFecha } from "../../utils/formatearFecha";
+import { formatDate, formatMoney } from "../../utils/format";
 
 interface Props {
   ordenes: Orden[];
-
   onVer: (orden: Orden) => void;
-
   onEditar: (orden: Orden) => void;
-
-  onFactura: (orden: Orden) => void;
-
   onEliminar: (orden: Orden) => void;
-
 }
 
-export default function TablaOrdenes({
-  ordenes,
-  onVer,
-  onEditar,
-  onFactura,
-  onEliminar,
-}: Props) {
+export default function TablaOrdenes({ ordenes, onVer, onEditar, onEliminar }: Props) {
   return (
-    <table className={styles.table}>
-      <thead>
-        <tr>
-          <th>N° OC</th>
-          <th>Cliente</th>
-          <th>Fecha</th>
-          <th>Estado</th>
-          <th>Total</th>
-          <th>Acciones</th>
+    <Table
+      caption="Órdenes de compra"
+      minWidth={760}
+      columns={[
+        { label: "N.º OC" },
+        { label: "Cliente" },
+        { label: "Fecha" },
+        { label: "Estado" },
+        { label: "Total", align: "right" },
+        { label: "Acciones", align: "right", srOnly: true },
+      ]}
+    >
+      {ordenes.map((orden) => (
+        <tr key={orden._id ?? orden.numero}>
+          <td data-label="N.º OC" className={cell.mono}>{orden.numero}</td>
+          <td data-label="Cliente">
+            <span className={cell.stack}>
+              <span>{orden.cliente}</span>
+              {orden.finca && <small>{orden.finca}</small>}
+            </span>
+          </td>
+          <td data-label="Fecha" className={cell.muted}>{formatDate(orden.fecha)}</td>
+          <td data-label="Estado"><StatusBadge status={orden.estado} /></td>
+          <td data-label="Total" className={`${cell.right} ${cell.strong}`}>
+            {orden.total > 0 ? formatMoney(orden.total) : <span className={cell.muted}>Sin importe</span>}
+          </td>
+          <td data-label="">
+            <div className={cell.actions}>
+              <Button variant="ghost" size="sm" iconOnly icon={<Eye size={17} />} aria-label={`Ver expediente de ${orden.numero}`} title="Ver expediente" onClick={() => onVer(orden)} />
+              <Button variant="ghost" size="sm" iconOnly icon={<Pencil size={17} />} aria-label={`Editar ${orden.numero}`} title="Editar" onClick={() => onEditar(orden)} />
+              <EnlaceCorreo url={orden.enlaceCorreo} documento={`la OC ${orden.numero}`} />
+              <Button variant="ghost" size="sm" iconOnly icon={<Trash2 size={17} />} aria-label={`Eliminar ${orden.numero}`} title="Eliminar" onClick={() => onEliminar(orden)} />
+            </div>
+          </td>
         </tr>
-      </thead>
-
-      <tbody>
-        {ordenes.map((orden) => (
-          <tr key={orden._id ?? orden.numero}>
-            <td>{orden.numero}</td>
-
-            <td>{orden.cliente}</td>
-
-            <td>{formatearFecha(orden.fecha)}</td>
-
-            <td>
-              <EstadoOrden estado={orden.estado} />
-            </td>
-
-            <td className={styles.total}>
-                 ${orden.total.toLocaleString("es-AR")}
-            </td>
-
-            <td>
-              <div className={styles.actions}>
-                <button
-                  className={styles.iconButton}
-                  onClick={() => onVer(orden)}
-                >
-                  <Eye size={18} />
-                </button>
-
-                <button
-                  className={styles.iconButton}
-                  onClick={() => onEditar(orden)}
-                >
-                  <Pencil size={18} />
-                </button>
-                <button
-                  className={styles.iconButton}
-                  onClick={() => onFactura(orden)}
-                  title="Subir factura"
-                >
-                  <FileText size={18} />
-                </button>
-                                <button
-                  className={styles.iconButton}
-                  onClick={() => onEliminar(orden)}
-                >
-                  <Trash2 size={18} />
-                </button>
-              </div>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+      ))}
+    </Table>
   );
 }

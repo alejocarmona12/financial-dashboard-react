@@ -2,6 +2,12 @@ import { Schema, model } from "mongoose";
 
 const CombustibleSchema = new Schema(
   {
+    userId: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      index: true,
+    },
     fecha: {
       type: Date,
       required: true,

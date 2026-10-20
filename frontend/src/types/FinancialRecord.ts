@@ -8,4 +8,7 @@ export interface FinancialRecord {
   amount: number;
   hasIVA: boolean;
   status?: string;
+  /** "manual" se puede editar acá; el resto se edita desde su módulo de origen. */
+  sourceType?: "manual" | "orden" | "combustible" | "cobro";
+  description?: string;
 }

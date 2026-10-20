@@ -6,49 +6,70 @@ import {
   Outlet,
 } from "react-router-dom";
 import "./styles/variables.css";
-import "./App.css";
+import "./styles/global.css";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import Facturacion from "./pages/Facturacion";
-import DetalleFacturas from "./pages/Detalle-factura";
 import Register from "./pages/Register";
 import FuelExpenses from "./pages/Combustible";
 import OrdenesCompra from "./pages/OrdenesCompra";
+import FinancialRecordsPage from "./pages/FinancialRecordsPage";
 import AppShell from "./components/Layout/AppShell";
+import Presupuestos from "./pages/Presupuestos";
+import Configuracion from "./pages/Configuracion";
+import Trabajos from "./pages/Trabajos";
+import Importar from "./pages/Importar";
+import Cobros from "./pages/Cobros";
+import { FeedbackProvider } from "./components/ui";
+import NotFound from "./pages/NotFound";
+import { clearSession, getSessionState } from "./utils/session";
+import type { ReactElement } from "react";
 
 
-// Componente protector dinámico que lee el almacenamiento en cada navegación
+// Protege las pantallas internas: sin sesión, o con la sesión vencida, vuelve al login.
 const ProtectedRoute = () => {
-  const token = localStorage.getItem("token");
-
-  // Si hay token, permite el acceso a las subrutas hijas (Outlet). Si no, redirige.
-  return token ? <Outlet /> : <Navigate to="/" replace />;
+  const state = getSessionState();
+  if (state === "valid") return <Outlet />;
+  if (state === "expired") clearSession();
+  return <Navigate to={state === "expired" ? "/?sesion=expirada" : "/"} replace />;
 };
+
+// Si ya hay una sesión activa, el login y el registro llevan directo al Centro de Control.
+const PublicOnly = ({ children }: { children: ReactElement }) =>
+  getSessionState() === "valid" ? <Navigate to="/dashboard" replace /> : children;
 
 function App() {
   return (
+    <FeedbackProvider>
     <BrowserRouter>
       <Routes>
         {/* RUTAS PÚBLICAS */}
-        <Route path="/" element={<Login />} />
-        <Route path="/register" element={<Register />} />
-        <Route />
+        <Route path="/" element={<PublicOnly><Login /></PublicOnly>} />
+        <Route path="/register" element={<PublicOnly><Register /></PublicOnly>} />
 
         {/* RUTAS PROTEGIDAS (Agrupadas dentro del protector) */}
         <Route element={<ProtectedRoute />}>
           <Route element={<AppShell />}>
             <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/presupuestos" element={<Presupuestos />} />
+            <Route path="/trabajos" element={<Trabajos />} />
+            <Route path="/cobros" element={<Cobros />} />
+            <Route path="/configuracion" element={<Configuracion />} />
             <Route path="/facturacion" element={<Facturacion />} />
-            <Route path="/facturas" element={<DetalleFacturas />} />
+            {/* El detalle de facturas quedó integrado en Facturación. */}
+            <Route path="/facturas" element={<Navigate to="/facturacion" replace />} />
             <Route path="/gastos-combustible" element={<FuelExpenses />} />
             <Route path="/ordenes-compra" element={<OrdenesCompra />} />
+            <Route path="/importar" element={<Importar />} />
+            <Route path="/ingresos" element={<FinancialRecordsPage type="income" />} />
+            <Route path="/gastos" element={<FinancialRecordsPage type="expense" />} />
+            {/* Direcciones desconocidas: con sesión, página de "no encontrada"; sin sesión, al login. */}
+            <Route path="*" element={<NotFound />} />
           </Route>
         </Route>
-
-        {/* REDIRECCIÓN POR DEFECTO */}
-        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
+    </FeedbackProvider>
   );
 }
 

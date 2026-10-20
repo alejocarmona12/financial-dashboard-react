@@ -1,60 +1,154 @@
 import {
   BarChart3,
+  BriefcaseBusiness,
+  ClipboardList,
+  CreditCard,
   FileText,
   Fuel,
   LayoutDashboard,
   LogOut,
   ReceiptText,
-  WalletCards,
+  SlidersHorizontal,
+  TrendingDown,
+  X,
+  type LucideIcon,
 } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
 import styles from "./Sidebar.module.css";
+import { clearSession } from "../../utils/session";
 
-const navigation = [
-  { to: "/dashboard", label: "Dashboard", Icon: LayoutDashboard },
-  { to: "/ordenes-compra", label: "Órdenes", Icon: FileText },
-  { to: "/facturacion", label: "Facturación", Icon: ReceiptText },
-  { to: "/gastos-combustible", label: "Combustible", Icon: Fuel },
-  { to: "/facturas", label: "Detalle de IVA", Icon: WalletCards },
+interface NavItem {
+  label: string;
+  Icon: LucideIcon;
+  to?: string;
+  /** Módulos que todavía no existen: se muestran deshabilitados, sin pantalla vacía. */
+  soon?: boolean;
+}
+
+interface NavGroup {
+  label: string;
+  items: NavItem[];
+}
+
+// El orden sigue el ciclo del negocio: presupuesto → trabajo → OC → factura → cobro.
+const groups: NavGroup[] = [
+  {
+    label: "Comercial",
+    items: [
+      { label: "Presupuestos", to: "/presupuestos", Icon: ClipboardList },
+      { label: "Trabajos", to: "/trabajos", Icon: BriefcaseBusiness },
+      { label: "Órdenes de compra", to: "/ordenes-compra", Icon: FileText },
+    ],
+  },
+  {
+    label: "Facturación y cobranza",
+    items: [
+      { label: "Facturación", to: "/facturacion", Icon: ReceiptText },
+      { label: "Cobros", to: "/cobros", Icon: CreditCard },
+    ],
+  },
+  {
+    label: "Finanzas",
+    items: [
+      { label: "Ingresos", to: "/ingresos", Icon: BarChart3 },
+      { label: "Gastos", to: "/gastos", Icon: TrendingDown },
+      { label: "Combustible", to: "/gastos-combustible", Icon: Fuel },
+    ],
+  },
 ];
 
-export default function Sidebar() {
+const readUser = () => {
+  try {
+    const raw = localStorage.getItem("auth");
+    const data = raw ? (JSON.parse(raw) as { name?: string; email?: string }) : {};
+    const display = data.name?.trim() || data.email?.split("@")[0] || "Usuario";
+    const initials = display
+      .split(/[\s._-]+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase())
+      .join("");
+    return { display, email: data.email ?? "", initials: initials || "U" };
+  } catch {
+    return { display: "Usuario", email: "", initials: "U" };
+  }
+};
+
+interface SidebarProps {
+  open: boolean;
+  onClose: () => void;
+}
+
+export default function Sidebar({ open, onClose }: SidebarProps) {
   const navigate = useNavigate();
+  const user = readUser();
+
   const logout = () => {
-    localStorage.removeItem("token");
+    clearSession();
     navigate("/", { replace: true });
   };
 
-  return (
-    <aside className={styles.sidebar}>
-      <NavLink to="/dashboard" className={styles.brand}>
-        <span className={styles.brandMark}><BarChart3 size={21} /></span>
-        <span>ContaFlow</span>
+  const linkClass = ({ isActive }: { isActive: boolean }) => `${styles.link} ${isActive ? styles.active : ""}`;
+
+  const renderItem = ({ label, to, Icon, soon }: NavItem) =>
+    soon || !to ? (
+      <span key={label} className={`${styles.link} ${styles.disabled}`} aria-disabled="true" title="Disponible próximamente">
+        <Icon size={18} aria-hidden="true" />
+        <span className={styles.label}>{label}</span>
+        <span className={styles.soon}>Pronto</span>
+      </span>
+    ) : (
+      <NavLink key={label} to={to} className={linkClass} onClick={onClose}>
+        <Icon size={18} aria-hidden="true" />
+        <span className={styles.label}>{label}</span>
       </NavLink>
+    );
 
-      <div className={styles.caption}>Gestión</div>
-      <nav className={styles.navigation} aria-label="Navegación principal">
-        {navigation.map(({ to, label, Icon }) => (
-          <NavLink
-            key={to}
-            to={to}
-            className={({ isActive }) => `${styles.link} ${isActive ? styles.active : ""}`}
-          >
-            <Icon size={19} />
-            <span>{label}</span>
+  return (
+    <>
+      <div className={`${styles.backdrop} ${open ? styles.backdropVisible : ""}`} onClick={onClose} aria-hidden="true" />
+      <aside id="menu-principal" className={`${styles.sidebar} ${open ? styles.open : ""}`} aria-label="Menú principal">
+        <div className={styles.brandRow}>
+          <NavLink to="/dashboard" className={styles.brand} onClick={onClose}>
+            <img src="/logo-isotipo.png" alt="" className={styles.logo} width={40} height={40} />
+            <span className={styles.brandText}>
+              <span className={styles.brandName}>Ledesma</span>
+              <span className={styles.brandTag}>Poda y servicios</span>
+            </span>
           </NavLink>
-        ))}
-      </nav>
-
-      <div className={styles.footer}>
-        <div className={styles.help}>
-          <span>Datos conectados</span>
-          <strong>MongoDB activo</strong>
+          <button type="button" className={styles.closeButton} onClick={onClose} aria-label="Cerrar menú">
+            <X size={20} />
+          </button>
         </div>
-        <button className={styles.logout} type="button" onClick={logout}>
-          <LogOut size={18} /> Cerrar sesión
-        </button>
-      </div>
-    </aside>
+
+        <nav className={styles.navigation} aria-label="Navegación principal">
+          <NavLink to="/dashboard" className={linkClass} onClick={onClose}>
+            <LayoutDashboard size={18} aria-hidden="true" />
+            <span className={styles.label}>Centro de Control</span>
+          </NavLink>
+
+          {groups.map((group) => (
+            <div key={group.label} className={styles.group}>
+              <span className={styles.caption}>{group.label}</span>
+              {group.items.map(renderItem)}
+            </div>
+          ))}
+        </nav>
+
+        <div className={styles.footer}>
+          {renderItem({ label: "Configuración", to: "/configuracion", Icon: SlidersHorizontal })}
+          <div className={styles.user}>
+            <span className={styles.avatar} aria-hidden="true">{user.initials}</span>
+            <span className={styles.userText}>
+              <span className={styles.userName}>{user.display}</span>
+              {user.email && <span className={styles.userEmail}>{user.email}</span>}
+            </span>
+            <button className={styles.logout} type="button" onClick={logout} aria-label="Cerrar sesión" title="Cerrar sesión">
+              <LogOut size={18} />
+            </button>
+          </div>
+        </div>
+      </aside>
+    </>
   );
 }
