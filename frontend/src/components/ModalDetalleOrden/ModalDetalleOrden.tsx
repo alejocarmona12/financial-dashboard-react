@@ -14,6 +14,7 @@ import {
 import { AYUDA_ENLACE_CORREO, Button, EmptyState, EnlaceCorreo, ErrorMessage, Modal, Skeleton, StatusBadge, Table, Tabs, TextField, cell, layout, useFeedback } from "../ui";
 import { formatDate, formatMoney, formatNumber, todayInputValue } from "../../utils/format";
 import { getErrorMessage } from "../../utils/errors";
+import { puedeEditar } from "../../utils/permisos";
 
 interface Props {
   open: boolean;
@@ -31,6 +32,7 @@ const trabajoInicial = { tipoTrabajo: "Laterales", cantidadPlantas: 0, precioUni
 const numberValue = (value: number) => (value === 0 ? "" : value);
 
 export default function ModalDetalleOrden({ open, orden, onClose, onEditar, onChanged }: Props) {
+  const editarOrden = puedeEditar("ordenes");
   const navigate = useNavigate();
   const irACobros = (ruta: string) => {
     onClose();
@@ -172,7 +174,7 @@ export default function ModalDetalleOrden({ open, orden, onClose, onEditar, onCh
 
           {tab === "trabajos" && (
             <>
-              <form className={layout.formSection} onSubmit={(e) => { e.preventDefault(); void run(() => crearTrabajo(ordenId, trabajo), "Trabajo agregado", () => setTrabajo(trabajoInicial)); }}>
+              {editarOrden && <form className={layout.formSection} onSubmit={(e) => { e.preventDefault(); void run(() => crearTrabajo(ordenId, trabajo), "Trabajo agregado", () => setTrabajo(trabajoInicial)); }}>
                 <h3 className={layout.formSectionTitle}>Agregar trabajo</h3>
                 <div className={layout.formGrid}>
                   <TextField label="Tipo de labor" required value={trabajo.tipoTrabajo} onChange={(e) => setTrabajo({ ...trabajo, tipoTrabajo: e.target.value })} placeholder="Laterales, Techo, Laterales FD…" />
@@ -189,7 +191,7 @@ export default function ModalDetalleOrden({ open, orden, onClose, onEditar, onCh
                   <span>Total <strong>{formatMoney(netoPrevisto + ivaPrevisto, 2)}</strong></span>
                 </div>
                 <div className={layout.formActions}><Button type="submit" icon={<Plus size={16} />} loading={saving}>Agregar trabajo</Button></div>
-              </form>
+              </form>}
               {data.trabajos.length === 0 ? (
                 <EmptyState title="Sin trabajos cargados" description="Los trabajos determinan el neto, el IVA y el total de la orden." />
               ) : (
@@ -202,7 +204,7 @@ export default function ModalDetalleOrden({ open, orden, onClose, onEditar, onCh
                       <td data-label="Neto" className={cell.right}>{formatMoney(item.neto, 2)}</td>
                       <td data-label={`IVA ${item.alicuotaIva}%`} className={cell.right}>{formatMoney(item.iva, 2)}</td>
                       <td data-label="Total" className={`${cell.right} ${cell.strong}`}>{formatMoney(item.total, 2)}</td>
-                      <td data-label=""><div className={cell.actions}><Button variant="ghost" size="sm" iconOnly icon={<Trash2 size={16} />} aria-label={`Eliminar trabajo ${item.tipoTrabajo}`} onClick={() => void remove(`¿Eliminar el trabajo "${item.tipoTrabajo}"?`, () => eliminarTrabajo(ordenId, item._id), "Trabajo eliminado")} /></div></td>
+                      <td data-label=""><div className={cell.actions}>{editarOrden && <Button variant="ghost" size="sm" iconOnly icon={<Trash2 size={16} />} aria-label={`Eliminar trabajo ${item.tipoTrabajo}`} onClick={() => void remove(`¿Eliminar el trabajo "${item.tipoTrabajo}"?`, () => eliminarTrabajo(ordenId, item._id), "Trabajo eliminado")} />}</div></td>
                     </tr>
                   ))}
                 </Table>
@@ -212,7 +214,7 @@ export default function ModalDetalleOrden({ open, orden, onClose, onEditar, onCh
 
           {tab === "facturas" && (
             <>
-              <form className={layout.formSection} onSubmit={(e) => { e.preventDefault(); void run(() => crearFacturaOC(ordenId, factura), "Factura emitida", () => setFactura({ numero: "", fecha: todayInputValue(), enlaceCorreo: "" })); }}>
+              {editarOrden && <form className={layout.formSection} onSubmit={(e) => { e.preventDefault(); void run(() => crearFacturaOC(ordenId, factura), "Factura emitida", () => setFactura({ numero: "", fecha: todayInputValue(), enlaceCorreo: "" })); }}>
                 <h3 className={layout.formSectionTitle}>Registrar factura emitida</h3>
                 <div className={layout.formGrid}>
                   <TextField label="N.º de factura" required value={factura.numero} onChange={(e) => setFactura({ ...factura, numero: e.target.value })} placeholder="A-00003-00000391" />
@@ -223,7 +225,7 @@ export default function ModalDetalleOrden({ open, orden, onClose, onEditar, onCh
                   <span>Se factura el total de los trabajos: <strong>{data.resumen.tieneTrabajos === false ? "sin trabajos cargados" : formatMoney(data.resumen.total, 2)}</strong></span>
                 </div>
                 <div className={layout.formActions}><Button type="submit" icon={<Plus size={16} />} loading={saving} disabled={data.resumen.tieneTrabajos === false}>Registrar factura</Button></div>
-              </form>
+              </form>}
               {data.facturas.length === 0 ? (
                 <EmptyState title="Sin facturas registradas" description="Cuando registres la factura, la orden pasa a estado Facturada." />
               ) : (

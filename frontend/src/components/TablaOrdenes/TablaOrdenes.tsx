@@ -6,8 +6,9 @@ import { formatDate, formatMoney } from "../../utils/format";
 interface Props {
   ordenes: Orden[];
   onVer: (orden: Orden) => void;
-  onEditar: (orden: Orden) => void;
-  onEliminar: (orden: Orden) => void;
+  /** Sin estas funciones (usuario de solo consulta) no se muestran los botones. */
+  onEditar?: (orden: Orden) => void;
+  onEliminar?: (orden: Orden) => void;
 }
 
 export default function TablaOrdenes({ ordenes, onVer, onEditar, onEliminar }: Props) {
@@ -41,9 +42,9 @@ export default function TablaOrdenes({ ordenes, onVer, onEditar, onEliminar }: P
           <td data-label="">
             <div className={cell.actions}>
               <Button variant="ghost" size="sm" iconOnly icon={<Eye size={17} />} aria-label={`Ver expediente de ${orden.numero}`} title="Ver expediente" onClick={() => onVer(orden)} />
-              <Button variant="ghost" size="sm" iconOnly icon={<Pencil size={17} />} aria-label={`Editar ${orden.numero}`} title="Editar" onClick={() => onEditar(orden)} />
+              {onEditar && <Button variant="ghost" size="sm" iconOnly icon={<Pencil size={17} />} aria-label={`Editar ${orden.numero}`} title="Editar" onClick={() => onEditar(orden)} />}
               <EnlaceCorreo url={orden.enlaceCorreo} documento={`la OC ${orden.numero}`} />
-              <Button variant="ghost" size="sm" iconOnly icon={<Trash2 size={17} />} aria-label={`Eliminar ${orden.numero}`} title="Eliminar" onClick={() => onEliminar(orden)} />
+              {onEliminar && <Button variant="ghost" size="sm" iconOnly icon={<Trash2 size={17} />} aria-label={`Eliminar ${orden.numero}`} title="Eliminar" onClick={() => onEliminar(orden)} />}
             </div>
           </td>
         </tr>

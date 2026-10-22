@@ -1,3 +1,4 @@
+import "./utils/auditoria"; // registro de quién carga/modifica: antes de cualquier modelo
 import express from "express";
 import mongoose from "mongoose";
 import dotenv from "dotenv";
@@ -16,6 +17,9 @@ import importacionRoutes from "./controllers/importacionController";
 import cobroRoutes from "./controllers/cobroController";
 import tallerRoutes from "./controllers/tallerController";
 import mantenimientoRoutes from "./controllers/mantenimientoController";
+import usuarioRoutes from "./controllers/usuarioController";
+import { protect } from "./middleware/authMiddleware";
+import { permitir, PERMISOS } from "./middleware/permisos";
 
 
 dotenv.config();
@@ -50,18 +54,19 @@ app.use(express.json());
 // Los PDFs ya no se sirven públicamente: se descargan desde rutas protegidas
 // que verifican que el archivo pertenezca al usuario autenticado.
 app.use("/api/auth", authRoutes);
-app.use("/api/transactions", transactionRoutes);
-app.use("/api/ordenes", ordenRoutes);
-app.use("/api/combustible", combustibleRoutes);
-app.use("/api/dashboard", dashboardRoutes);
-app.use("/api/presupuestos", presupuestoRoutes);
-app.use("/api/facturas", facturaRoutes);
-app.use("/api/configuracion", configuracionRoutes);
-app.use("/api/trabajos", trabajoRoutes);
-app.use("/api/importacion", importacionRoutes);
-app.use("/api/cobros", cobroRoutes);
-app.use("/api/taller", tallerRoutes);
-app.use("/api/mantenimientos", mantenimientoRoutes);
+app.use("/api/transactions", protect, permitir(PERMISOS.finanzas), transactionRoutes);
+app.use("/api/ordenes", protect, permitir(PERMISOS.ordenes), ordenRoutes);
+app.use("/api/combustible", protect, permitir(PERMISOS.combustible), combustibleRoutes);
+app.use("/api/dashboard", protect, permitir(PERMISOS.dashboard), dashboardRoutes);
+app.use("/api/presupuestos", protect, permitir(PERMISOS.presupuestos), presupuestoRoutes);
+app.use("/api/facturas", protect, permitir(PERMISOS.facturas), facturaRoutes);
+app.use("/api/configuracion", protect, configuracionRoutes); // permisos por catálogo en la ruta
+app.use("/api/trabajos", protect, permitir(PERMISOS.trabajos), trabajoRoutes);
+app.use("/api/importacion", protect, permitir(PERMISOS.importacion), importacionRoutes);
+app.use("/api/cobros", protect, permitir(PERMISOS.cobros), cobroRoutes);
+app.use("/api/taller", protect, permitir(PERMISOS.taller), tallerRoutes);
+app.use("/api/mantenimientos", protect, permitir(PERMISOS.mantenimiento), mantenimientoRoutes);
+app.use("/api/usuarios", usuarioRoutes);
 
 
 

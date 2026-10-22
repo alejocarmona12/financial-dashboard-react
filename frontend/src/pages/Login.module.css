@@ -1,3 +1,5 @@
 .form { display: flex; flex-direction: column; gap: 14px; }
 .submit { width: 100%; margin-top: 4px; min-height: 44px; }
 .notice { margin: 0; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--info-soft); color: var(--info-text); font-weight: 500; }
+
+.linkButton { border: 0; padding: 0; background: none; color: var(--brand); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; }

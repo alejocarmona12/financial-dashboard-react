@@ -83,6 +83,17 @@ router.get("/", async (req: AuthRequest, res: Response) => {
       porMaquina.set(k, f);
     }
     const mantenimientos = q.maquinaId ? todos.filter((m) => String(m.maquinaId) === q.maquinaId) : todos;
+    // El usuario de mantenimiento no ve totales de gasto (sí cada registro que carga).
+    if (req.rol === "mantenimiento") {
+      return res.json({
+        mantenimientos,
+        resumen: {
+          cantidad: todos.length,
+          total: null,
+          porMaquina: [...porMaquina.values()].map(({ total: _t, ...f }) => ({ ...f, total: null })),
+        },
+      });
+    }
     res.json({
       mantenimientos,
       resumen: {

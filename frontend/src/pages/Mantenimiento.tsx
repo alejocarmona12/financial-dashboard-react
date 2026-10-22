@@ -10,11 +10,14 @@ import { eliminarMantenimiento, listarMantenimientos } from "../services/Manteni
 import { listarCatalogo } from "../services/ConfiguracionService";
 import { obtenerDetalleFinanciero } from "../services/DashboardService";
 import { getErrorMessage } from "../utils/errors";
+import { puedeEditar, veImportes } from "../utils/permisos";
 import { formatDate, formatMoney, formatNumber, todayInputValue } from "../utils/format";
 
 const inicioDeAnio = () => `${todayInputValue().slice(0, 4)}-01-01`;
 
 export default function Mantenimiento() {
+  const editar = puedeEditar("mantenimiento");
+  const importes = veImportes();
   const navigate = useNavigate();
   const { notify, confirm } = useFeedback();
   const [maquinas, setMaquinas] = useState<Maquina[]>([]);
@@ -28,7 +31,8 @@ export default function Mantenimiento() {
   const [modal, setModal] = useState<{ open: boolean; item: MantenimientoT | null }>({ open: false, item: null });
 
   const cargarCatalogos = useCallback(async () => {
-    const [m, p, movimientos] = await Promise.all([listarCatalogo<Maquina>("maquinas"), listarCatalogo<Persona>("personas"), obtenerDetalleFinanciero()]);
+    // Los proveedores salen de Finanzas; si el usuario no tiene acceso, se sigue sin sugerencias.
+    const [m, p, movimientos] = await Promise.all([listarCatalogo<Maquina>("maquinas"), listarCatalogo<Persona>("personas"), obtenerDetalleFinanciero().catch(() => [])]);
     setMaquinas(m);
     setPersonas(p);
     setProveedores([...new Set(movimientos.map((r) => (r.proveedor ?? "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b)));
@@ -81,7 +85,7 @@ export default function Mantenimiento() {
         breadcrumbs={[{ label: "Finanzas" }, { label: "Mantenimiento" }]}
         title="Mantenimiento de máquinas"
         description="Repuestos, reparaciones y services de cada máquina. Cada registro queda también como gasto en Finanzas."
-        actions={<Button icon={<Plus size={18} />} onClick={() => setModal({ open: true, item: null })} disabled={maquinas.length === 0}>Registrar mantenimiento</Button>}
+        actions={editar ? <Button icon={<Plus size={18} />} onClick={() => setModal({ open: true, item: null })} disabled={maquinas.length === 0}>Registrar mantenimiento</Button> : undefined}
       />
 
       {maquinas.length === 0 && !loading ? (
@@ -90,7 +94,7 @@ export default function Mantenimiento() {
             icon={<Tractor size={22} />}
             title="Primero cargá las máquinas"
             description="En Configuración → Personal y máquinas podés cargarlas a mano o con «Sugeridos de la planilla» (PHDL001, PHT003, PHT005 y PHT006)."
-            action={<Button variant="secondary" onClick={() => navigate("/configuracion?seccion=personal")}>Ir a Configuración</Button>}
+            action={puedeEditar("configuracion") ? <Button variant="secondary" onClick={() => navigate("/configuracion?seccion=personal")}>Ir a Configuración</Button> : undefined}
           />
         </Card>
       ) : (
@@ -102,7 +106,7 @@ export default function Mantenimiento() {
               <button key={m._id} type="button" className={`${styles.maquina} ${activa ? styles.activa : ""}`} aria-pressed={activa} onClick={() => filtrarMaquina(m._id)}>
                 <span className={styles.maquinaNombre}><Tractor size={18} aria-hidden="true" />{m.nombre}</span>
                 <span className={styles.codigo}>{[m.patente, m.tipo].filter(Boolean).join(" · ")}</span>
-                <span className={styles.monto}>{formatMoney(r?.total ?? 0)}</span>
+                {importes && <span className={styles.monto}>{formatMoney(r?.total ?? 0)}</span>}
                 <span className={styles.dato}>
                   {r ? `${r.cantidad} ${r.cantidad === 1 ? "registro" : "registros"} · último ${formatDate(r.ultimo)}${r.horasUso !== undefined ? ` · ${formatNumber(r.horasUso)} h` : ""}` : "Sin mantenimientos en el período"}
                 </span>
@@ -112,7 +116,7 @@ export default function Mantenimiento() {
         </section>
       )}
 
-      <Card flush title={filtros.maquinaId ? `Mantenimientos de ${nombreMaquina.get(filtros.maquinaId) ?? "la máquina"}` : "Mantenimientos"} subtitle={resumen ? `Total del período: ${formatMoney(resumen.total, 2)}` : undefined}>
+      <Card flush title={filtros.maquinaId ? `Mantenimientos de ${nombreMaquina.get(filtros.maquinaId) ?? "la máquina"}` : "Mantenimientos"} subtitle={resumen && importes && resumen.total !== null ? `Total del período: ${formatMoney(resumen.total, 2)}` : undefined}>
         <div className={styles.filters}>
           <label>Desde<input type="date" value={filtros.desde} onChange={(e) => setFiltros((f) => ({ ...f, desde: e.target.value }))} /></label>
           <label>Hasta<input type="date" value={filtros.hasta} onChange={(e) => setFiltros((f) => ({ ...f, hasta: e.target.value }))} /></label>
@@ -136,7 +140,7 @@ export default function Mantenimiento() {
             icon={<Wrench size={22} />}
             title={hayFiltros ? "No hay mantenimientos con estos filtros" : "Todavía no hay mantenimientos"}
             description={hayFiltros ? "Probá con otras fechas o tocá «Ver todo»." : "Registrá lo que se compra o se arregla en cada máquina."}
-            action={maquinas.length ? <Button icon={<Plus size={16} />} onClick={() => setModal({ open: true, item: null })}>Registrar mantenimiento</Button> : undefined}
+            action={maquinas.length && editar ? <Button icon={<Plus size={16} />} onClick={() => setModal({ open: true, item: null })}>Registrar mantenimiento</Button> : undefined}
           />
         ) : (
           <Table
@@ -169,8 +173,8 @@ export default function Mantenimiento() {
                 <td data-label="">
                   <div className={cell.actions}>
                     <EnlaceCorreo url={m.enlaceCorreo} documento="la factura del mantenimiento" />
-                    <Button variant="ghost" size="sm" iconOnly icon={<Pencil size={16} />} aria-label={`Editar mantenimiento del ${formatDate(m.fecha)}`} title="Editar" onClick={() => setModal({ open: true, item: m })} />
-                    <Button variant="ghost" size="sm" iconOnly icon={<Trash2 size={16} />} aria-label={`Eliminar mantenimiento del ${formatDate(m.fecha)}`} title="Eliminar" onClick={() => void eliminar(m)} />
+                    {editar && <><Button variant="ghost" size="sm" iconOnly icon={<Pencil size={16} />} aria-label={`Editar mantenimiento del ${formatDate(m.fecha)}`} title="Editar" onClick={() => setModal({ open: true, item: m })} />
+                    <Button variant="ghost" size="sm" iconOnly icon={<Trash2 size={16} />} aria-label={`Eliminar mantenimiento del ${formatDate(m.fecha)}`} title="Eliminar" onClick={() => void eliminar(m)} /></>}
                   </div>
                 </td>
               </tr>

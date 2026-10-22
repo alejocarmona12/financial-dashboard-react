@@ -9,10 +9,13 @@ import { Button, Card, EmptyState, ErrorMessage, KpiCard, PageHeader, SearchInpu
 import { formatLiters, formatMoney, parseDate } from "../utils/format";
 import { getErrorMessage } from "../utils/errors";
 import styles from "./Combustible.module.css";
+import { puedeEditar, veImportes } from "../utils/permisos";
 
 type TipoFiltro = "Todos" | Combustible["tipo"];
 
 export default function CombustiblePage() {
+  const editarCargas = puedeEditar("combustible");
+  const importes = veImportes();
   const { notify, confirm } = useFeedback();
   const [cargas, setCargas] = useState<Combustible[]>([]);
   const [loading, setLoading] = useState(true);
@@ -103,7 +106,7 @@ export default function CombustiblePage() {
         breadcrumbs={[{ label: "Finanzas" }, { label: "Combustible" }]}
         title="Combustible"
         description="Cargas de combustible por equipo y operador. Cada carga se registra como gasto."
-        actions={<Button icon={<Plus size={18} />} onClick={abrirNueva}>Nueva carga</Button>}
+        actions={editarCargas ? <Button icon={<Plus size={18} />} onClick={abrirNueva}>Nueva carga</Button> : undefined}
       />
 
       {loading && cargas.length === 0 ? (
@@ -121,8 +124,8 @@ export default function CombustiblePage() {
         <div className={styles.stack}>
           <section className={styles.kpis} aria-label={`Resumen de ${nombreMes}`}>
             <KpiCard label="Litros del mes" value={formatLiters(mes.litros)} detail={sinCargasMes ?? `${mes.cantidad} ${mes.cantidad === 1 ? "carga" : "cargas"}`} tone="brand" icon={<Droplets size={16} />} />
-            <KpiCard label="Gasto del mes" value={formatMoney(mes.gasto)} detail={sinCargasMes ?? "Total pagado en combustible"} tone="negative" icon={<DollarSign size={16} />} />
-            <KpiCard label="Precio promedio" value={mes.litros > 0 ? formatMoney(mes.promedio, 2) : "—"} detail={mes.litros > 0 ? "Por litro, este mes" : "Sin datos este mes"} tone="info" icon={<Gauge size={16} />} />
+            {importes && <><KpiCard label="Gasto del mes" value={formatMoney(mes.gasto)} detail={sinCargasMes ?? "Total pagado en combustible"} tone="negative" icon={<DollarSign size={16} />} />
+            <KpiCard label="Precio promedio" value={mes.litros > 0 ? formatMoney(mes.promedio, 2) : "—"} detail={mes.litros > 0 ? "Por litro, este mes" : "Sin datos este mes"} tone="info" icon={<Gauge size={16} />} /></>}
           </section>
 
           <Card flush>
@@ -139,7 +142,7 @@ export default function CombustiblePage() {
             {cargasFiltradas.length === 0 ? (
               <EmptyState icon={<SearchX size={20} />} title="No hay cargas que coincidan" description="Probá con otro término o cambiá el tipo de equipo." action={<Button variant="secondary" onClick={() => { setBusqueda(""); setTipoFiltro("Todos"); }}>Limpiar filtros</Button>} />
             ) : (
-              <TablaCombustible cargas={cargasFiltradas} onVer={(carga) => { setCargaSeleccionada(carga); setOpenDetalle(true); }} onEditar={editar} onEliminar={eliminar} />
+              <TablaCombustible cargas={cargasFiltradas} onVer={(carga) => { setCargaSeleccionada(carga); setOpenDetalle(true); }} onEditar={editarCargas ? editar : undefined} onEliminar={editarCargas ? eliminar : undefined} />
             )}
           </Card>
         </div>

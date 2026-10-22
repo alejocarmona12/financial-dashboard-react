@@ -15,12 +15,14 @@ import { obtenerPresupuestos } from "../services/PresupuestoService";
 import { obtenerFacturacion } from "../services/FacturaService";
 import { getErrorMessage } from "../utils/errors";
 import { formatDate, formatMoney, todayInputValue } from "../utils/format";
+import { puedeEditar } from "../utils/permisos";
 
 const VACIOS: CatalogosTaller = { clientes: [], personas: [], presupuestos: [], ordenes: [], facturas: [] };
 const inicioDeAnio = () => `${todayInputValue().slice(0, 4)}-01-01`;
 const TONO: Record<string, "info" | "warning" | "success" | "cancelled"> = { "En curso": "info", Terminado: "warning", Facturado: "success", Cancelado: "cancelled" };
 
 export default function Taller() {
+  const editar = puedeEditar("taller");
   const navigate = useNavigate();
   const { notify, confirm } = useFeedback();
   const [catalogos, setCatalogos] = useState<CatalogosTaller>(VACIOS);
@@ -117,7 +119,7 @@ export default function Taller() {
         breadcrumbs={[{ label: "Comercial" }, { label: "Trabajos taller" }]}
         title="Trabajos taller"
         description="Tornería, mecánica agrícola y metalúrgica. Separados de los trabajos de máquinas en el campo."
-        actions={<Button icon={<Plus size={18} />} onClick={() => setModal({ open: true, trabajo: null })}>Nuevo trabajo de taller</Button>}
+        actions={editar ? <Button icon={<Plus size={18} />} onClick={() => setModal({ open: true, trabajo: null })}>Nuevo trabajo de taller</Button> : undefined}
       />
 
       {resumen && (
@@ -160,7 +162,7 @@ export default function Taller() {
             icon={<Wrench size={22} />}
             title={hayFiltros ? "No hay trabajos de taller con estos filtros" : "Todavía no hay trabajos de taller"}
             description={hayFiltros ? "Probá con otras fechas o tocá «Ver todo»." : "Cargá el primero con la mano de obra y los materiales usados."}
-            action={<Button icon={<Plus size={16} />} onClick={() => setModal({ open: true, trabajo: null })}>Nuevo trabajo de taller</Button>}
+            action={editar ? <Button icon={<Plus size={16} />} onClick={() => setModal({ open: true, trabajo: null })}>Nuevo trabajo de taller</Button> : undefined}
           />
         ) : (
           <Table
@@ -202,13 +204,13 @@ export default function Taller() {
                 <td data-label="Estado"><StatusBadge status={t.estado} tone={TONO[t.estado]} /></td>
                 <td data-label="">
                   <div className={cell.actions}>
-                    {!t.facturaId && t.estado !== "Cancelado" && (
+                    {editar && !t.facturaId && t.estado !== "Cancelado" && (
                       <Button variant="ghost" size="sm" icon={<ReceiptText size={16} />} onClick={() => setFacturar(t)}>Facturar</Button>
                     )}
                     {t.facturaId && <Button variant="ghost" size="sm" onClick={() => navigate("/cobros?seccion=facturas")}>Ver cobro</Button>}
                     <EnlaceCorreo url={t.enlaceCorreo} documento={`el trabajo ${t.numero}`} />
-                    <Button variant="ghost" size="sm" iconOnly icon={<Pencil size={16} />} aria-label={`Editar trabajo ${t.numero}`} title="Editar" onClick={() => setModal({ open: true, trabajo: t })} />
-                    <Button variant="ghost" size="sm" iconOnly icon={<Trash2 size={16} />} aria-label={`Eliminar trabajo ${t.numero}`} title="Eliminar" onClick={() => void eliminar(t)} />
+                    {editar && <><Button variant="ghost" size="sm" iconOnly icon={<Pencil size={16} />} aria-label={`Editar trabajo ${t.numero}`} title="Editar" onClick={() => setModal({ open: true, trabajo: t })} />
+                    <Button variant="ghost" size="sm" iconOnly icon={<Trash2 size={16} />} aria-label={`Eliminar trabajo ${t.numero}`} title="Eliminar" onClick={() => void eliminar(t)} /></>}
                   </div>
                 </td>
               </tr>

@@ -28,6 +28,11 @@ api.interceptors.response.use(
     const status = error?.response?.status;
     const url: string = error?.config?.url ?? "";
 
+    // Usuario con contraseña temporal: tiene que cambiarla antes de seguir.
+    if (status === 403 && error?.response?.data?.codigo === "CAMBIAR_PASSWORD" && window.location.pathname !== "/cambiar-password") {
+      window.location.assign("/cambiar-password");
+    }
+
     if (status === 401 && !url.includes("/auth/")) {
       clearSession();
 

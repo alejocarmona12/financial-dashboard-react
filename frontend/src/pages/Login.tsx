@@ -4,6 +4,7 @@ import api from "../services/Api";
 import AuthLayout from "../components/Layout/AuthLayout";
 import { Button, ErrorMessage, TextField } from "../components/ui";
 import { getErrorMessage } from "../utils/errors";
+import { guardarSesion, inicioPara } from "../utils/permisos";
 import styles from "./Login.module.css";
 
 const Login = () => {
@@ -21,10 +22,9 @@ const Login = () => {
     setLoading(true);
     try {
       const response = await api.post("/auth/login", { email: email.trim(), password });
-      localStorage.setItem("token", response.data.token);
-      const sessionData = { email: response.data.email ?? email, name: response.data.name ?? "" };
-      localStorage.setItem("auth", JSON.stringify(sessionData));
-      navigate("/dashboard");
+      localStorage.removeItem("auth");
+      guardarSesion({ token: response.data.token, email: response.data.email ?? email, name: response.data.name ?? "", rol: response.data.rol ?? "dueño", debeCambiarPassword: Boolean(response.data.debeCambiarPassword) });
+      navigate(response.data.debeCambiarPassword ? "/cambiar-password" : inicioPara(response.data.rol ?? "dueño"));
     } catch (requestError) {
       setError(getErrorMessage(requestError, "No se pudo iniciar sesión."));
     } finally {

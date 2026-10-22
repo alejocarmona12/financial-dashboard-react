@@ -4,6 +4,7 @@ import type { CatalogoBase, CatalogoId } from "../../types/Configuracion";
 import { actualizarEnCatalogo, crearEnCatalogo, eliminarDeCatalogo, listarCatalogo } from "../../services/ConfiguracionService";
 import { Button, Card, EmptyState, ErrorMessage, Modal, SelectField, Skeleton, StatusBadge, Table, TextAreaField, TextField, cell, layout, useFeedback } from "../ui";
 import { getErrorMessage } from "../../utils/errors";
+import { puedeEditar } from "../../utils/permisos";
 import { focusFirstError } from "../../utils/forms";
 import styles from "./CatalogoSection.module.css";
 
@@ -59,6 +60,7 @@ type Errores = Record<string, string | undefined>;
 export default function CatalogoSection<T extends CatalogoBase>(props: Props<T>) {
   const { catalogo, titulo, descripcion, singular, icono, columnas, campos, vacio, aFormulario, nombreDe, claveItem, sugerencias, onCambio, extraEdicion } = props;
   const { notify, confirm } = useFeedback();
+  const editar = puedeEditar("configuracion");
   const [items, setItems] = useState<T[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -230,12 +232,12 @@ export default function CatalogoSection<T extends CatalogoBase>(props: Props<T>)
       subtitle={descripcion}
       actions={
         <div className={styles.actions}>
-          {sugerencias && pendientes.length > 0 && items.length > 0 && (
+          {editar && sugerencias && pendientes.length > 0 && items.length > 0 && (
             <Button variant="secondary" size="sm" icon={<Sparkles size={15} />} onClick={() => setPreviewAbierto(true)}>
               Sugeridos de la planilla ({pendientes.length})
             </Button>
           )}
-          <Button size="sm" icon={<Plus size={16} />} onClick={() => abrir(null)}>Agregar {singular}</Button>
+          {editar && <Button size="sm" icon={<Plus size={16} />} onClick={() => abrir(null)}>Agregar {singular}</Button>}
         </div>
       }
     >
@@ -248,7 +250,7 @@ export default function CatalogoSection<T extends CatalogoBase>(props: Props<T>)
           icon={icono}
           title={`${titulo}: todavía no hay nada cargado`}
           description={sugerencias && pendientes.length > 0 ? "Podés cargarlos a mano o empezar con los que figuran en tu planilla y después ajustarlos." : undefined}
-          action={
+          action={editar &&
             <div className={styles.emptyActions}>
               {sugerencias && pendientes.length > 0 && <Button variant="secondary" icon={<Sparkles size={16} />} onClick={() => setPreviewAbierto(true)}>Ver sugeridos de la planilla</Button>}
               <Button icon={<Plus size={16} />} onClick={() => abrir(null)}>Agregar {singular}</Button>
@@ -265,9 +267,9 @@ export default function CatalogoSection<T extends CatalogoBase>(props: Props<T>)
               <td data-label="Estado"><StatusBadge status={item.activo ? "Activo" : "Inactivo"} tone={item.activo ? "success" : "neutral"} /></td>
               <td data-label="">
                 <div className={cell.actions}>
-                  <Button variant="ghost" size="sm" iconOnly icon={<Pencil size={16} />} aria-label={`Editar ${nombreDe(item)}`} title="Editar" onClick={() => abrir(item)} />
+                  {editar && <><Button variant="ghost" size="sm" iconOnly icon={<Pencil size={16} />} aria-label={`Editar ${nombreDe(item)}`} title="Editar" onClick={() => abrir(item)} />
                   <Button variant="ghost" size="sm" iconOnly icon={<Power size={16} />} aria-label={item.activo ? `Desactivar ${nombreDe(item)}` : `Activar ${nombreDe(item)}`} title={item.activo ? "Desactivar" : "Activar"} onClick={() => void alternarActivo(item)} />
-                  <Button variant="ghost" size="sm" iconOnly icon={<Trash2 size={16} />} aria-label={`Eliminar ${nombreDe(item)}`} title="Eliminar" onClick={() => void eliminar(item)} />
+                  <Button variant="ghost" size="sm" iconOnly icon={<Trash2 size={16} />} aria-label={`Eliminar ${nombreDe(item)}`} title="Eliminar" onClick={() => void eliminar(item)} /></>}
                 </div>
               </td>
             </tr>

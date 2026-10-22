@@ -20,14 +20,15 @@ export interface Mantenimiento {
 export interface ResumenMaquina {
   maquinaId: string;
   cantidad: number;
-  total: number;
+  /** Null para el usuario de mantenimiento (no ve totales). */
+  total: number | null;
   ultimo?: string;
   horasUso?: number;
 }
 
 export interface ResumenMantenimiento {
   cantidad: number;
-  total: number;
+  total: number | null;
   porMaquina: ResumenMaquina[];
 }
 

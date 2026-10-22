@@ -8,6 +8,7 @@ import { formatDate, formatMoney, todayInputValue } from "../utils/format";
 import { getErrorMessage } from "../utils/errors";
 import { focusFirstError } from "../utils/forms";
 import styles from "./Presupuestos.module.css";
+import { puedeEditar } from "../utils/permisos";
 
 type Filtro = "Todos" | EstadoPresupuesto;
 type Modo = "new" | "edit" | "view";
@@ -16,6 +17,7 @@ const ESTADOS: Filtro[] = ["Todos", "Borrador", "Enviado", "Aceptado", "Rechazad
 const inicial = (): PresupuestoInput => ({ numero: "", cliente: "", finca: "", fecha: todayInputValue(), vigencia: todayInputValue(), descripcion: "", observaciones: "", total: 0 });
 
 export default function Presupuestos() {
+  const editar = puedeEditar("presupuestos");
   const { notify, confirm } = useFeedback();
   const [searchParams, setSearchParams] = useSearchParams();
   const [items, setItems] = useState<Presupuesto[]>([]);
@@ -102,7 +104,7 @@ export default function Presupuestos() {
         breadcrumbs={[{ label: "Comercial" }, { label: "Presupuestos" }]}
         title="Presupuestos"
         description="Del borrador a la respuesta del cliente. Los presupuestos enviados que pasan su vigencia quedan como vencidos."
-        actions={<Button icon={<Plus size={18} />} onClick={nuevo}>Nuevo presupuesto</Button>}
+        actions={editar ? <Button icon={<Plus size={18} />} onClick={nuevo}>Nuevo presupuesto</Button> : undefined}
       />
 
       {loading && items.length === 0 ? (
@@ -146,15 +148,15 @@ export default function Presupuestos() {
                     <td data-label="">
                       <div className={cell.actions}>
                         <Button variant="ghost" size="sm" iconOnly icon={<Eye size={16} />} aria-label={`Ver ${item.numero}`} title="Ver" onClick={() => { setSelected(item); setMode("view"); }} />
-                        {<Button variant="ghost" size="sm" iconOnly icon={<Pencil size={16} />} aria-label={`Editar ${item.numero}`} title="Editar" onClick={() => { setSelected(item); setMode("edit"); }} />}
-                        {item.estado === "Borrador" && <Button variant="ghost" size="sm" iconOnly icon={<Send size={16} />} aria-label={`Marcar ${item.numero} como enviado`} title="Marcar como enviado" onClick={() => void changeState(item, "Enviado")} />}
-                        {item.estado === "Enviado" && (
+                        {editar && <Button variant="ghost" size="sm" iconOnly icon={<Pencil size={16} />} aria-label={`Editar ${item.numero}`} title="Editar" onClick={() => { setSelected(item); setMode("edit"); }} />}
+                        {editar && item.estado === "Borrador" && <Button variant="ghost" size="sm" iconOnly icon={<Send size={16} />} aria-label={`Marcar ${item.numero} como enviado`} title="Marcar como enviado" onClick={() => void changeState(item, "Enviado")} />}
+                        {editar && item.estado === "Enviado" && (
                           <>
                             <Button variant="ghost" size="sm" iconOnly icon={<Check size={16} />} aria-label={`Aceptar ${item.numero}`} title="Aceptado por el cliente" onClick={() => void changeState(item, "Aceptado")} />
                             <Button variant="ghost" size="sm" iconOnly icon={<XCircle size={16} />} aria-label={`Rechazar ${item.numero}`} title="Rechazado por el cliente" onClick={() => void changeState(item, "Rechazado")} />
                           </>
                         )}
-                        {["Borrador", "Rechazado"].includes(item.estado) && <Button variant="ghost" size="sm" iconOnly icon={<Trash2 size={16} />} aria-label={`Eliminar ${item.numero}`} title="Eliminar" onClick={() => void remove(item)} />}
+                        {editar && ["Borrador", "Rechazado"].includes(item.estado) && <Button variant="ghost" size="sm" iconOnly icon={<Trash2 size={16} />} aria-label={`Eliminar ${item.numero}`} title="Eliminar" onClick={() => void remove(item)} />}
                       </div>
                     </td>
                   </tr>
@@ -250,7 +252,7 @@ function BudgetModal({ mode, presupuesto, onClose, onEdit, onSaved }: { mode: Mo
       ["Importe", formatMoney(presupuesto.total, 2)],
     ];
     return (
-      <Modal open title={`Presupuesto ${presupuesto.numero}`} onClose={onClose} footer={<><Button variant="secondary" icon={<Pencil size={16} />} onClick={onEdit}>Editar</Button><Button onClick={onClose}>Cerrar</Button></>}>
+      <Modal open title={`Presupuesto ${presupuesto.numero}`} onClose={onClose} footer={<>{puedeEditar("presupuestos") && <Button variant="secondary" icon={<Pencil size={16} />} onClick={onEdit}>Editar</Button>}<Button onClick={onClose}>Cerrar</Button></>}>
         <dl className={styles.detail}>
           {filas.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
         </dl>

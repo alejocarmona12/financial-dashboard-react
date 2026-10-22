@@ -4,6 +4,7 @@ import { CONDICIONES_IVA, type Empresa } from "../../types/Configuracion";
 import { guardarEmpresa, obtenerEmpresa } from "../../services/ConfiguracionService";
 import { Button, Card, ErrorMessage, SelectField, Skeleton, TextField, layout, useFeedback } from "../ui";
 import { getErrorMessage } from "../../utils/errors";
+import { puedeEditar } from "../../utils/permisos";
 import { focusFirstError } from "../../utils/forms";
 import styles from "./CatalogoSection.module.css";
 
@@ -117,7 +118,7 @@ export default function EmpresaSection() {
             onChange={(e) => set("plazoCobroDias", e.target.value === "" ? "" : Number(e.target.value))}
           />
           <div className={layout.formFull}>
-            <Button type="submit" loading={guardando} disabled={!cambiado && original !== ""}>Guardar datos</Button>
+            {puedeEditar("configuracion") ? <Button type="submit" loading={guardando} disabled={!cambiado && original !== ""}>Guardar datos</Button> : <p>Solo el dueño puede modificar estos datos.</p>}
           </div>
         </form>
       )}

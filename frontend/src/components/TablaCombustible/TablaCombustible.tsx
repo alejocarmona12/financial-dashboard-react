@@ -8,8 +8,9 @@ import { TIPO_EQUIPO } from "../../utils/labels";
 interface Props {
   cargas: Combustible[];
   onVer: (carga: Combustible) => void;
-  onEditar: (carga: Combustible) => void;
-  onEliminar: (carga: Combustible) => void;
+  /** Sin estas funciones (usuario de solo consulta) no se muestran los botones. */
+  onEditar?: (carga: Combustible) => void;
+  onEliminar?: (carga: Combustible) => void;
 }
 
 export default function TablaCombustible({ cargas, onVer, onEditar, onEliminar }: Props) {
@@ -38,8 +39,8 @@ export default function TablaCombustible({ cargas, onVer, onEditar, onEliminar }
           <td data-label="">
             <div className={cell.actions}>
               <Button variant="ghost" size="sm" iconOnly icon={<Eye size={17} />} aria-label={`Ver carga de ${carga.equipo}`} title="Ver detalle" onClick={() => onVer(carga)} />
-              <Button variant="ghost" size="sm" iconOnly icon={<Pencil size={17} />} aria-label={`Editar carga de ${carga.equipo}`} title="Editar" onClick={() => onEditar(carga)} />
-              <Button variant="ghost" size="sm" iconOnly icon={<Trash2 size={17} />} aria-label={`Eliminar carga de ${carga.equipo}`} title="Eliminar" onClick={() => onEliminar(carga)} />
+              {onEditar && <Button variant="ghost" size="sm" iconOnly icon={<Pencil size={17} />} aria-label={`Editar carga de ${carga.equipo}`} title="Editar" onClick={() => onEditar(carga)} />}
+              {onEliminar && <Button variant="ghost" size="sm" iconOnly icon={<Trash2 size={17} />} aria-label={`Eliminar carga de ${carga.equipo}`} title="Eliminar" onClick={() => onEliminar(carga)} />}
             </div>
           </td>
         </tr>

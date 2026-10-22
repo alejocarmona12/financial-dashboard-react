@@ -4,6 +4,7 @@ import {
   Cog,
   CreditCard,
   FileText,
+  KeyRound,
   Fuel,
   LayoutDashboard,
   LogOut,
@@ -18,6 +19,7 @@ import {
 import { NavLink, useNavigate } from "react-router-dom";
 import styles from "./Sidebar.module.css";
 import { clearSession } from "../../utils/session";
+import { ETIQUETA_ROL, inicioPara, puedeVerRuta, rolActual } from "../../utils/permisos";
 
 interface NavItem {
   label: string;
@@ -86,6 +88,12 @@ interface SidebarProps {
 export default function Sidebar({ open, onClose }: SidebarProps) {
   const navigate = useNavigate();
   const user = readUser();
+  const rol = rolActual();
+  const inicio = inicioPara(rol);
+  // Cada rol ve solo sus secciones; los grupos sin secciones no se muestran.
+  const gruposVisibles = groups
+    .map((g) => ({ ...g, items: g.items.filter((i) => !i.to || puedeVerRuta(i.to, rol)) }))
+    .filter((g) => g.items.length > 0);
 
   const logout = () => {
     clearSession();
@@ -113,7 +121,7 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
       <div className={`${styles.backdrop} ${open ? styles.backdropVisible : ""}`} onClick={onClose} aria-hidden="true" />
       <aside id="menu-principal" className={`${styles.sidebar} ${open ? styles.open : ""}`} aria-label="Menú principal">
         <div className={styles.brandRow}>
-          <NavLink to="/dashboard" className={styles.brand} onClick={onClose}>
+          <NavLink to={inicio} className={styles.brand} onClick={onClose}>
             <img src="/logo-isotipo.png" alt="" className={styles.logo} width={40} height={40} />
             <span className={styles.brandText}>
               <span className={styles.brandName}>Ledesma</span>
@@ -126,12 +134,14 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
         </div>
 
         <nav className={styles.navigation} aria-label="Navegación principal">
-          <NavLink to="/dashboard" className={linkClass} onClick={onClose}>
-            <LayoutDashboard size={18} aria-hidden="true" />
-            <span className={styles.label}>Centro de Control</span>
-          </NavLink>
+          {puedeVerRuta("/dashboard", rol) && (
+            <NavLink to="/dashboard" className={linkClass} onClick={onClose}>
+              <LayoutDashboard size={18} aria-hidden="true" />
+              <span className={styles.label}>Centro de Control</span>
+            </NavLink>
+          )}
 
-          {groups.map((group) => (
+          {gruposVisibles.map((group) => (
             <div key={group.label} className={styles.group}>
               <span className={styles.caption}>{group.label}</span>
               {group.items.map(renderItem)}
@@ -140,13 +150,16 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
         </nav>
 
         <div className={styles.footer}>
-          {renderItem({ label: "Configuración", to: "/configuracion", Icon: SlidersHorizontal })}
+          {puedeVerRuta("/configuracion", rol) && renderItem({ label: "Configuración", to: "/configuracion", Icon: SlidersHorizontal })}
           <div className={styles.user}>
             <span className={styles.avatar} aria-hidden="true">{user.initials}</span>
             <span className={styles.userText}>
               <span className={styles.userName}>{user.display}</span>
-              {user.email && <span className={styles.userEmail}>{user.email}</span>}
+              <span className={styles.userEmail}>{ETIQUETA_ROL[rol]}{user.email ? ` · ${user.email}` : ""}</span>
             </span>
+            <button className={styles.logout} type="button" onClick={() => { onClose(); navigate("/cambiar-password"); }} aria-label="Cambiar contraseña" title="Cambiar contraseña">
+              <KeyRound size={18} />
+            </button>
             <button className={styles.logout} type="button" onClick={logout} aria-label="Cerrar sesión" title="Cerrar sesión">
               <LogOut size={18} />
             </button>

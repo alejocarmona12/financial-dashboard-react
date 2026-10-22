@@ -6,6 +6,8 @@ import {
   
   register,
   login,
+  perfil,
+  cambiarPassword,
 } from "../controllers/authController";
 
 const router = express.Router();
@@ -46,11 +48,9 @@ router.post(
 
   login
 );
-router.get("/profile", protect, (req, res) => {
-  res.json({
-    message: "Perfil protegido",
-  });
-});
+router.get("/profile", protect, perfil);
+router.get("/perfil", protect, perfil);
+router.post("/cambiar-password", protect, cambiarPassword);
 
 export default router;
 

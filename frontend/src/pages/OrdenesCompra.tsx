@@ -10,10 +10,12 @@ import { obtenerOrdenes, eliminarOrden } from "../services/OrdenService";
 import { Button, Card, EmptyState, ErrorMessage, KpiCard, PageHeader, SearchInput, Skeleton, layout, useFeedback } from "../components/ui";
 import { formatMoney } from "../utils/format";
 import { getErrorMessage } from "../utils/errors";
+import { puedeEditar } from "../utils/permisos";
 
 const ESTADOS: Array<"Todas" | EstadoOrden> = ["Todas", "Pendiente", "Facturada", "Cobrada", "Cancelada"];
 
 export default function OrdenesCompra() {
+  const editar = puedeEditar("ordenes");
   const navigate = useNavigate();
   const { notify, confirm } = useFeedback();
   const location = useLocation();
@@ -131,12 +133,12 @@ export default function OrdenesCompra() {
         breadcrumbs={[{ label: "Comercial" }, { label: "Órdenes de compra" }]}
         title="Órdenes de compra"
         description="Cada orden reúne sus trabajos, facturas, cobros y retenciones."
-        actions={
+        actions={editar && (
           <>
             <Button variant="secondary" icon={<FileSpreadsheet size={18} />} onClick={() => navigate("/importar")}>Importar planilla</Button>
             <Button icon={<Plus size={18} />} onClick={nuevaOrden}>Nueva orden</Button>
           </>
-        }
+        )}
       />
 
       {loading && ordenes.length === 0 ? (
@@ -152,7 +154,7 @@ export default function OrdenesCompra() {
             icon={<FileText size={22} />}
             title="Todavía no hay órdenes de compra"
             description="Cargá la primera orden para empezar a registrar trabajos, facturas y cobros."
-            action={<Button icon={<Plus size={18} />} onClick={nuevaOrden}>Nueva orden</Button>}
+            action={editar ? <Button icon={<Plus size={18} />} onClick={nuevaOrden}>Nueva orden</Button> : undefined}
           />
         </Card>
       ) : (
@@ -181,7 +183,7 @@ export default function OrdenesCompra() {
                 action={hayFiltros ? <Button variant="secondary" onClick={limpiarFiltros}>Limpiar filtros</Button> : undefined}
               />
             ) : (
-              <TablaOrdenes ordenes={ordenesFiltradas} onVer={handleVer} onEditar={handleEditar} onEliminar={handleEliminar} />
+              <TablaOrdenes ordenes={ordenesFiltradas} onVer={handleVer} onEditar={editar ? handleEditar : undefined} onEliminar={editar ? handleEliminar : undefined} />
             )}
           </Card>
         </div>
@@ -200,7 +202,7 @@ export default function OrdenesCompra() {
       <ModalDetalleOrden
         open={openDetalle}
         orden={ordenSeleccionada}
-        onEditar={handleEditar}
+        onEditar={editar ? handleEditar : undefined}
         onChanged={cargarOrdenes}
         onClose={() => {
           setOpenDetalle(false);

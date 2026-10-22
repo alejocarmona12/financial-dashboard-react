@@ -4,6 +4,8 @@ import { Building2, Landmark, MapPin, Percent, Tractor, Users, Wrench, UserRound
 import { PageHeader, Tabs } from "../components/ui";
 import CatalogoSection, { type CampoDef, type ColumnaDef, type Sugerencias } from "../components/configuracion/CatalogoSection";
 import EmpresaSection from "../components/configuracion/EmpresaSection";
+import UsuariosSection from "../components/configuracion/UsuariosSection";
+import { puedeVer } from "../utils/permisos";
 import catalogoStyles from "../components/configuracion/CatalogoSection.module.css";
 import {
   CATEGORIAS_LABOR,
@@ -32,6 +34,7 @@ const SECCIONES = [
   { id: "personal", label: "Personal y máquinas" },
   { id: "cuentas", label: "Cuentas bancarias" },
   { id: "retenciones", label: "Retenciones" },
+  { id: "usuarios", label: "Usuarios" },
 ] as const;
 
 type SeccionId = (typeof SECCIONES)[number]["id"];
@@ -43,7 +46,8 @@ const fechaInput = (valor?: string) => (valor ? String(valor).slice(0, 10) : "")
 export default function Configuracion() {
   const [params, setParams] = useSearchParams();
   const seccionParam = params.get("seccion");
-  const seccion: SeccionId = SECCIONES.some((s) => s.id === seccionParam) ? (seccionParam as SeccionId) : "empresa";
+  const secciones = SECCIONES.filter((s) => s.id !== "usuarios" || puedeVer("usuarios"));
+  const seccion: SeccionId = secciones.some((s) => s.id === seccionParam) ? (seccionParam as SeccionId) : "empresa";
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [personas, setPersonas] = useState<Persona[]>([]);
 
@@ -219,10 +223,11 @@ export default function Configuracion() {
         description="Datos maestros que después se eligen de una lista en trabajos, facturas y cobros. Lo que ya no uses, desactivalo: se conserva el historial."
       />
 
-      <Tabs<SeccionId> label="Secciones de configuración" tabs={SECCIONES.map((s) => ({ id: s.id, label: s.label }))} active={seccion} onChange={cambiarSeccion} />
+      <Tabs<SeccionId> label="Secciones de configuración" tabs={secciones.map((s) => ({ id: s.id, label: s.label }))} active={seccion} onChange={cambiarSeccion} />
 
       <div className={styles.sections} role="tabpanel" aria-label={SECCIONES.find((s) => s.id === seccion)?.label}>
         {seccion === "empresa" && <EmpresaSection />}
+        {seccion === "usuarios" && <UsuariosSection />}
 
         {seccion === "clientes" && (
           <>

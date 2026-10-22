@@ -11,11 +11,13 @@ import { listarCatalogo } from "../services/ConfiguracionService";
 import { obtenerOrdenes } from "../services/OrdenService";
 import { getErrorMessage } from "../utils/errors";
 import { formatDate, formatMoney, formatNumber, todayInputValue } from "../utils/format";
+import { puedeEditar } from "../utils/permisos";
 
 const inicioDeMes = () => `${todayInputValue().slice(0, 8)}01`;
 const CATALOGOS_VACIOS: Catalogos = { clientes: [], fincas: [], labores: [], personas: [], maquinas: [], ordenes: [] };
 
 export default function Trabajos() {
+  const editar = puedeEditar("trabajos");
   const navigate = useNavigate();
   const { notify, confirm } = useFeedback();
   const [catalogos, setCatalogos] = useState<Catalogos>(CATALOGOS_VACIOS);
@@ -106,7 +108,7 @@ export default function Trabajos() {
       <PageHeader
         title="Trabajos máquinas"
         description="Partes diarios de poda en el campo: qué se hizo, dónde, cuántas plantas y quién. Con esto se arma lo que hay que facturar y lo que hay que pagarle a cada maquinista."
-        actions={<Button icon={<Plus size={18} />} onClick={() => setModal({ open: true, trabajo: null })} disabled={faltaConfiguracion}>Nuevo trabajo</Button>}
+        actions={editar ? <Button icon={<Plus size={18} />} onClick={() => setModal({ open: true, trabajo: null })} disabled={faltaConfiguracion}>Nuevo trabajo</Button> : undefined}
       />
 
       {faltaConfiguracion && !loading && (
@@ -176,7 +178,7 @@ export default function Trabajos() {
               icon={<BriefcaseBusiness size={22} />}
               title={hayFiltrosExtra || filtros.desde || filtros.hasta ? "No hay trabajos en este período o filtro" : "Todavía no hay trabajos cargados"}
               description={hayFiltrosExtra || filtros.desde || filtros.hasta ? "Probá con otras fechas o tocá «Ver todo»." : "Cargá el primer parte con la fecha, la finca, la labor y las plantas."}
-              action={!faltaConfiguracion ? <Button icon={<Plus size={16} />} onClick={() => setModal({ open: true, trabajo: null })}>Nuevo trabajo</Button> : undefined}
+              action={!faltaConfiguracion && editar ? <Button icon={<Plus size={16} />} onClick={() => setModal({ open: true, trabajo: null })}>Nuevo trabajo</Button> : undefined}
             />
           ) : (
             <Table
@@ -222,10 +224,10 @@ export default function Trabajos() {
                     </td>
                     <td data-label="">
                       <div className={cell.actions}>
-                        {esParte && (
+                        {esParte && editar && (
                           <Button variant="ghost" size="sm" iconOnly icon={<Pencil size={16} />} aria-label={`Editar trabajo del ${t.fecha ? formatDate(t.fecha) : ""}`} title="Editar" onClick={() => setModal({ open: true, trabajo: t })} />
                         )}
-                        <Button variant="ghost" size="sm" iconOnly icon={<Trash2 size={16} />} aria-label="Eliminar trabajo" title="Eliminar" onClick={() => void eliminar(t)} />
+                        {editar && <Button variant="ghost" size="sm" iconOnly icon={<Trash2 size={16} />} aria-label="Eliminar trabajo" title="Eliminar" onClick={() => void eliminar(t)} />}
                       </div>
                     </td>
                   </tr>
