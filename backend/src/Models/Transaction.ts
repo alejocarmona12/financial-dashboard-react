@@ -8,8 +8,11 @@ export interface ITransaction extends Document {
   description?: string;
   date: string;
   hasIVA: boolean;
+  proveedor?: string;
+  comprobante?: string;
+  enlaceCorreo?: string;
   userId: mongoose.Types.ObjectId;
-  sourceType: "manual" | "orden" | "combustible" | "cobro";
+  sourceType: "manual" | "orden" | "combustible" | "cobro" | "mantenimiento";
   sourceId?: mongoose.Types.ObjectId;
 }
 
@@ -59,11 +62,17 @@ const transactionSchema = new Schema(
       default: false,
     },
 
+    // Compras: dónde se compró y número de la factura del proveedor.
+    proveedor: { type: String, default: "", trim: true },
+    comprobante: { type: String, default: "", trim: true },
+    // Correo (Gmail) con el PDF del comprobante; no se sube el archivo.
+    enlaceCorreo: { type: String, default: "", trim: true },
+
     // Identifica los movimientos creados desde otro módulo para que no se
     // contabilicen otra vez al sumar órdenes o cargas de combustible.
     sourceType: {
       type: String,
-      enum: ["manual", "orden", "combustible", "cobro"],
+      enum: ["manual", "orden", "combustible", "cobro", "mantenimiento"],
       default: "manual",
     },
 

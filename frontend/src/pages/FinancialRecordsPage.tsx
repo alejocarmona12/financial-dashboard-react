@@ -7,7 +7,7 @@ import { obtenerDetalleFinanciero } from "../services/DashboardService";
 import { actualizarTransaccion, crearTransaccion, eliminarTransaccion } from "../services/TransactionService";
 import type { FinancialRecord } from "../types/FinancialRecord";
 import type { NewTransaction } from "../types/Transaction";
-import { Button, Card, EmptyState, ErrorMessage, KpiCard, PageHeader, SearchInput, Skeleton, StatusBadge, Table, cell, layout, useFeedback } from "../components/ui";
+import { EnlaceCorreo, Button, Card, EmptyState, ErrorMessage, KpiCard, PageHeader, SearchInput, Skeleton, StatusBadge, Table, cell, layout, useFeedback } from "../components/ui";
 import { formatDate, formatMoney } from "../utils/format";
 import { getErrorMessage } from "../utils/errors";
 import styles from "./FinancialRecordsPage.module.css";
@@ -17,8 +17,8 @@ interface Props {
 }
 
 const MONTHS = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
-const ORIGIN_TONE: Record<string, "success" | "info" | "neutral"> = { cobro: "success", orden: "success", combustible: "info", manual: "neutral" };
-const EDIT_FROM: Record<string, string> = { orden: "Se edita desde Órdenes de compra", cobro: "Se edita desde el expediente de la orden", combustible: "Se edita desde Combustible" };
+const ORIGIN_TONE: Record<string, "success" | "info" | "neutral"> = { cobro: "success", orden: "success", combustible: "info", mantenimiento: "info", manual: "neutral" };
+const EDIT_FROM: Record<string, string> = { orden: "Se edita desde Órdenes de compra", cobro: "Se edita desde Cobros", combustible: "Se edita desde Combustible", mantenimiento: "Se edita desde Mantenimiento" };
 
 export default function FinancialRecordsPage({ type }: Props) {
   const { notify, confirm } = useFeedback();
@@ -53,6 +53,10 @@ export default function FinancialRecordsPage({ type }: Props) {
     return [...set].sort().reverse();
   }, [records]);
 
+  const proveedores = useMemo(
+    () => [...new Set(records.map((r) => (r.proveedor ?? "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
+    [records]
+  );
   const typedRecords = useMemo(() => records.filter((record) => record.type === type), [records, type]);
 
   const filteredRecords = useMemo(() => {
@@ -60,7 +64,7 @@ export default function FinancialRecordsPage({ type }: Props) {
     return typedRecords.filter((record) => {
       const matchesYear = year === "all" || record.date.slice(0, 4) === year;
       const matchesMonth = month === "all" || record.date.slice(5, 7) === String(Number(month) + 1).padStart(2, "0");
-      const matchesSearch = !term || [record.title, record.category, record.origin].some((value) => value.toLowerCase().includes(term));
+      const matchesSearch = !term || [record.title, record.category, record.origin, record.proveedor ?? "", record.comprobante ?? ""].some((value) => value.toLowerCase().includes(term));
       return matchesYear && matchesMonth && matchesSearch;
     });
   }, [typedRecords, month, year, search]);
@@ -78,7 +82,7 @@ export default function FinancialRecordsPage({ type }: Props) {
   };
 
   const openEdit = (record: FinancialRecord) => {
-    setEditing({ id: record.id, title: record.title, amount: record.amount, type: record.type, category: record.category, description: record.description ?? "", date: record.date, hasIVA: record.hasIVA });
+    setEditing({ id: record.id, title: record.title, amount: record.amount, type: record.type, category: record.category, description: record.description ?? "", date: record.date, hasIVA: record.hasIVA, proveedor: record.proveedor ?? "", comprobante: record.comprobante ?? "", enlaceCorreo: record.enlaceCorreo ?? "" });
     setModalOpen(true);
   };
 
@@ -149,7 +153,7 @@ export default function FinancialRecordsPage({ type }: Props) {
 
           <Card flush>
             <div className={layout.filterBar}>
-              <SearchInput value={search} onChange={setSearch} placeholder="Buscar por concepto, categoría u origen" label={`Buscar ${title.toLowerCase()}`} />
+              <SearchInput value={search} onChange={setSearch} placeholder={type === "expense" ? "Buscar por concepto, categoría, proveedor o factura" : "Buscar por concepto, categoría u origen"} label={`Buscar ${title.toLowerCase()}`} />
               <select className={layout.filterSelect} value={month} onChange={(e) => setMonth(e.target.value)} aria-label="Mes">
                 <option value="all">Todos los meses</option>
                 {MONTHS.map((name, index) => <option key={name} value={index}>{name}</option>)}
@@ -168,11 +172,12 @@ export default function FinancialRecordsPage({ type }: Props) {
                   return (
                     <tr key={record.id}>
                       <td data-label="Fecha" className={cell.muted}>{formatDate(record.date)}</td>
-                      <td data-label="Concepto"><span className={cell.stack}><span>{record.title}</span><small>{record.category}{record.hasIVA ? " · con IVA" : ""}</small></span></td>
+                      <td data-label="Concepto"><span className={cell.stack}><span>{record.title}</span><small>{[record.category, record.proveedor, record.comprobante && `Fact. ${record.comprobante}`, record.hasIVA ? "con IVA" : ""].filter(Boolean).join(" · ")}</small></span></td>
                       <td data-label="Origen"><StatusBadge status={record.origin} tone={ORIGIN_TONE[source] ?? "neutral"} /></td>
                       <td data-label="Importe" className={`${cell.right} ${cell.strong} ${type === "income" ? styles.income : styles.expense}`}>{formatMoney(record.amount, 2)}</td>
                       <td data-label="">
                         <div className={cell.actions}>
+                          <EnlaceCorreo url={record.enlaceCorreo} documento={`el comprobante de ${record.title}`} />
                           {source === "manual" ? (
                             <>
                               <Button variant="ghost" size="sm" iconOnly icon={<Pencil size={16} />} aria-label={`Editar ${record.title}`} title="Editar" onClick={() => openEdit(record)} />
@@ -194,7 +199,7 @@ export default function FinancialRecordsPage({ type }: Props) {
         </div>
       )}
 
-      <ModalNuevaTransaccion open={modalOpen} transaction={editing} defaultType={type} onClose={() => setModalOpen(false)} onSave={save} />
+      <ModalNuevaTransaccion open={modalOpen} transaction={editing} defaultType={type} proveedores={proveedores} onClose={() => setModalOpen(false)} onSave={save} />
     </div>
   );
 }

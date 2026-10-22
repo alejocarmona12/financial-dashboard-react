@@ -2,7 +2,7 @@ import { Types } from "mongoose";
 import Transaction from "../Models/Transaction";
 import Cobro from "../Models/Cobro";
 
-type FinancialSource = "orden" | "combustible" | "cobro";
+type FinancialSource = "orden" | "combustible" | "cobro" | "mantenimiento";
 
 interface SourceMovement {
   _id: Types.ObjectId;
@@ -13,6 +13,10 @@ interface SourceMovement {
   category: string;
   description: string;
   type: "income" | "expense";
+  hasIVA?: boolean;
+  proveedor?: string;
+  comprobante?: string;
+  enlaceCorreo?: string;
 }
 
 const toTransactionDate = (date: Date) => date.toISOString().slice(0, 10);
@@ -30,7 +34,10 @@ const syncMovement = async (
       category: movement.category,
       description: movement.description,
       date: toTransactionDate(movement.date),
-      hasIVA: false,
+      hasIVA: movement.hasIVA ?? false,
+      proveedor: movement.proveedor ?? "",
+      comprobante: movement.comprobante ?? "",
+      enlaceCorreo: movement.enlaceCorreo ?? "",
       sourceType,
       sourceId: movement._id,
       userId: movement.userId,
@@ -139,3 +146,32 @@ export const deleteSourceMovement = async (
 ) => {
   await Transaction.deleteOne({ userId, sourceType, sourceId });
 };
+
+/** Gasto de un mantenimiento de máquina (se edita desde Mantenimiento, no desde Gastos). */
+export const syncMantenimientoMovement = async (m: {
+  _id: Types.ObjectId;
+  userId: Types.ObjectId;
+  fecha: Date;
+  importe: number;
+  maquina: string;
+  descripcion: string;
+  tipo: string;
+  hasIVA: boolean;
+  proveedor: string;
+  comprobante: string;
+  enlaceCorreo: string;
+}) =>
+  syncMovement("mantenimiento", {
+    _id: m._id,
+    userId: m.userId,
+    date: m.fecha,
+    amount: m.importe,
+    title: `Mantenimiento ${m.maquina}: ${m.descripcion}`.slice(0, 150),
+    category: "Mantenimiento de máquinas",
+    description: `${m.tipo} · ${m.maquina}`,
+    type: "expense",
+    hasIVA: m.hasIVA,
+    proveedor: m.proveedor,
+    comprobante: m.comprobante,
+    enlaceCorreo: m.enlaceCorreo,
+  });

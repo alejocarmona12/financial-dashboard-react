@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { NewTransaction } from "../../types/Transaction";
-import { Button, ErrorMessage, Modal, SelectField, TextAreaField, TextField, layout } from "../ui";
+import { AYUDA_ENLACE_CORREO, Button, ErrorMessage, Modal, SelectField, TextAreaField, TextField, layout } from "../ui";
 import { todayInputValue } from "../../utils/format";
 import { getErrorMessage } from "../../utils/errors";
 import { focusFirstError } from "../../utils/forms";
@@ -11,6 +11,8 @@ interface Props {
   /** Movimiento a editar. Si no se indica, se crea uno nuevo. */
   transaction?: (NewTransaction & { id?: string }) | null;
   defaultType?: NewTransaction["type"];
+  /** Proveedores ya usados, para escribirlos siempre igual. */
+  proveedores?: string[];
   onClose: () => void;
   /** Debe lanzar un error si no se pudo guardar: el formulario queda abierto. */
   onSave: (transaction: NewTransaction) => Promise<void>;
@@ -32,9 +34,12 @@ const vacio = (type: NewTransaction["type"]): NewTransaction => ({
   description: "",
   date: todayInputValue(),
   hasIVA: false,
+  proveedor: "",
+  comprobante: "",
+  enlaceCorreo: "",
 });
 
-export default function ModalNuevaTransaccion({ open, transaction, defaultType = "expense", onClose, onSave }: Props) {
+export default function ModalNuevaTransaccion({ open, transaction, defaultType = "expense", proveedores = [], onClose, onSave }: Props) {
   const [form, setForm] = useState<NewTransaction>(vacio(defaultType));
   const [errores, setErrores] = useState<Errores>({});
   const [errorServidor, setErrorServidor] = useState("");
@@ -124,8 +129,18 @@ export default function ModalNuevaTransaccion({ open, transaction, defaultType =
           <option value="no">Sin IVA discriminado</option>
           <option value="si">Incluye IVA</option>
         </SelectField>
+        {form.type === "expense" && (
+          <>
+            <TextField label="Proveedor" list={`${listId}-proveedores`} value={form.proveedor ?? ""} onChange={(e) => set("proveedor", e.target.value)} placeholder="Dónde se compró (ej. Autino)" hint="Opcional. Te sugiere los que ya cargaste." />
+            <datalist id={`${listId}-proveedores`}>{proveedores.map((p) => <option key={p} value={p} />)}</datalist>
+            <TextField label="N.º de factura" value={form.comprobante ?? ""} onChange={(e) => set("comprobante", e.target.value)} placeholder="Ej. A-0003-00012345" hint="Opcional. El de la factura del proveedor." />
+          </>
+        )}
         <div className={layout.formFull}>
-          <TextAreaField label="Descripción" rows={3} value={form.description} onChange={(e) => set("description", e.target.value)} placeholder="Opcional: proveedor, comprobante, detalle…" />
+          <TextField label="Link al correo con el comprobante" type="url" inputMode="url" value={form.enlaceCorreo ?? ""} onChange={(e) => set("enlaceCorreo", e.target.value)} placeholder="https://mail.google.com/…" hint={AYUDA_ENLACE_CORREO} />
+        </div>
+        <div className={layout.formFull}>
+          <TextAreaField label="Descripción" rows={3} value={form.description} onChange={(e) => set("description", e.target.value)} placeholder="Opcional: detalle de lo que se compró…" />
         </div>
       </form>
     </Modal>

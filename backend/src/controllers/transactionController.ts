@@ -3,7 +3,7 @@ import Transaction from "../Models/Transaction";
 import { AuthRequest } from "../middleware/authMiddleware";
 import { pick } from "../utils/pick";
 import { responderErrorGuardado } from "../utils/httpErrors";
-import { booleano, fechaTexto, importe, opcion, texto, textoOpcional } from "../utils/validation";
+import { booleano, enlaceOpcional, fechaTexto, importe, opcion, texto, textoOpcional } from "../utils/validation";
 
 const validarTransaccion = (datos: Record<string, unknown>) => ({
   title: texto(datos.title, "El concepto", { max: 150 }),
@@ -13,6 +13,9 @@ const validarTransaccion = (datos: Record<string, unknown>) => ({
   description: textoOpcional(datos.description, "La descripción"),
   date: fechaTexto(datos.date, "La fecha"),
   hasIVA: booleano(datos.hasIVA),
+  proveedor: textoOpcional(datos.proveedor, "El proveedor", { max: 120 }),
+  comprobante: textoOpcional(datos.comprobante, "El número de factura", { max: 60 }),
+  enlaceCorreo: enlaceOpcional(datos.enlaceCorreo, "Link al correo"),
 });
 
 // Solo estos campos se aceptan desde el formulario. El origen del movimiento
@@ -25,6 +28,9 @@ const CAMPOS_TRANSACCION = [
   "description",
   "date",
   "hasIVA",
+  "proveedor",
+  "comprobante",
+  "enlaceCorreo",
 ] as const;
 
 // ===============================

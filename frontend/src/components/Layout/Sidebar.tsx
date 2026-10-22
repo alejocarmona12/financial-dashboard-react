@@ -1,7 +1,7 @@
 import {
   BarChart3,
-  BriefcaseBusiness,
   ClipboardList,
+  Cog,
   CreditCard,
   FileText,
   Fuel,
@@ -9,7 +9,9 @@ import {
   LogOut,
   ReceiptText,
   SlidersHorizontal,
+  Tractor,
   TrendingDown,
+  Wrench,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -36,7 +38,8 @@ const groups: NavGroup[] = [
     label: "Comercial",
     items: [
       { label: "Presupuestos", to: "/presupuestos", Icon: ClipboardList },
-      { label: "Trabajos", to: "/trabajos", Icon: BriefcaseBusiness },
+      { label: "Trabajos máquinas", to: "/trabajos", Icon: Tractor },
+      { label: "Trabajos taller", to: "/taller", Icon: Wrench },
       { label: "Órdenes de compra", to: "/ordenes-compra", Icon: FileText },
     ],
   },
@@ -53,6 +56,7 @@ const groups: NavGroup[] = [
       { label: "Ingresos", to: "/ingresos", Icon: BarChart3 },
       { label: "Gastos", to: "/gastos", Icon: TrendingDown },
       { label: "Combustible", to: "/gastos-combustible", Icon: Fuel },
+      { label: "Mantenimiento", to: "/mantenimiento", Icon: Cog },
     ],
   },
 ];

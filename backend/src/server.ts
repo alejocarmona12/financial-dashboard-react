@@ -14,6 +14,8 @@ import configuracionRoutes from "./routes/configuracionRoutes";
 import trabajoRoutes from "./controllers/trabajoController";
 import importacionRoutes from "./controllers/importacionController";
 import cobroRoutes from "./controllers/cobroController";
+import tallerRoutes from "./controllers/tallerController";
+import mantenimientoRoutes from "./controllers/mantenimientoController";
 
 
 dotenv.config();
@@ -58,6 +60,8 @@ app.use("/api/configuracion", configuracionRoutes);
 app.use("/api/trabajos", trabajoRoutes);
 app.use("/api/importacion", importacionRoutes);
 app.use("/api/cobros", cobroRoutes);
+app.use("/api/taller", tallerRoutes);
+app.use("/api/mantenimientos", mantenimientoRoutes);
 
 
 

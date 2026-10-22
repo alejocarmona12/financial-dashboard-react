@@ -20,6 +20,8 @@ import Configuracion from "./pages/Configuracion";
 import Trabajos from "./pages/Trabajos";
 import Importar from "./pages/Importar";
 import Cobros from "./pages/Cobros";
+import Taller from "./pages/Taller";
+import Mantenimiento from "./pages/Mantenimiento";
 import { FeedbackProvider } from "./components/ui";
 import NotFound from "./pages/NotFound";
 import { clearSession, getSessionState } from "./utils/session";
@@ -53,12 +55,14 @@ function App() {
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/presupuestos" element={<Presupuestos />} />
             <Route path="/trabajos" element={<Trabajos />} />
+            <Route path="/taller" element={<Taller />} />
             <Route path="/cobros" element={<Cobros />} />
             <Route path="/configuracion" element={<Configuracion />} />
             <Route path="/facturacion" element={<Facturacion />} />
             {/* El detalle de facturas quedó integrado en Facturación. */}
             <Route path="/facturas" element={<Navigate to="/facturacion" replace />} />
             <Route path="/gastos-combustible" element={<FuelExpenses />} />
+            <Route path="/mantenimiento" element={<Mantenimiento />} />
             <Route path="/ordenes-compra" element={<OrdenesCompra />} />
             <Route path="/importar" element={<Importar />} />
             <Route path="/ingresos" element={<FinancialRecordsPage type="income" />} />

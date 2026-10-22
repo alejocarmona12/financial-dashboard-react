@@ -101,14 +101,17 @@ const personaSchema = new Schema(
 );
 personaSchema.index({ userId: 1, clave: 1 }, { unique: true });
 
-export const TIPOS_MAQUINA = ["Podadora lateral", "Podadora techera", "Tractor", "Camioneta", "Otro"] as const;
+// Las máquinas de la empresa son de dos clases: podadora lateral y podadora techera.
+export const TIPOS_MAQUINA = ["Podadora lateral", "Podadora techera"] as const;
+// Tipos usados antes: se aceptan al leer para no invalidar registros existentes.
+const TIPOS_MAQUINA_ANTERIORES = ["Tractor", "Camioneta", "Otro"] as const;
 
 const maquinaSchema = new Schema(
   {
     ...base,
     nombre: { type: String, required: true, trim: true },
     clave,
-    tipo: { type: String, enum: TIPOS_MAQUINA, default: "Otro" },
+    tipo: { type: String, enum: [...TIPOS_MAQUINA, ...TIPOS_MAQUINA_ANTERIORES], required: true },
     responsableId: { type: Schema.Types.ObjectId, ref: "Persona" },
     patente: { type: String, default: "", trim: true },
     observaciones: { type: String, default: "", trim: true },

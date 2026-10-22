@@ -31,9 +31,12 @@ export const SUGERENCIAS = {
     { nombre: "Dante", rol: "Maquinista", observaciones: "Podadora techera (con José Vera y Agustín Gonzales)" },
     { nombre: "Vizcarra Oti", rol: "Maquinista", observaciones: "Podadora techera: El Cajón" },
   ],
+  // Máquinas informadas por el usuario (código de cada una).
   maquinas: [
-    { nombre: "Máquina lateral", tipo: "Podadora lateral", responsable: "Ledesma Julio Ricardo", observaciones: "" },
-    { nombre: "Máquina de techo", tipo: "Podadora techera", responsable: "José Vera", observaciones: "" },
+    { nombre: "Lateral PHDL001", tipo: "Podadora lateral", patente: "PHDL001", responsable: "Ledesma Julio Ricardo", observaciones: "" },
+    { nombre: "Techera PHT003", tipo: "Podadora techera", patente: "PHT003", responsable: "", observaciones: "" },
+    { nombre: "Techera PHT005", tipo: "Podadora techera", patente: "PHT005", responsable: "", observaciones: "" },
+    { nombre: "Techera PHT006", tipo: "Podadora techera", patente: "PHT006", responsable: "", observaciones: "" },
   ],
   cuentas: [
     { banco: "Banco Macro", numero: "10775/6", tipo: "Otra", observaciones: "Tipo de cuenta a confirmar" },

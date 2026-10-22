@@ -2,6 +2,7 @@ import { Types } from "mongoose";
 import Factura from "../Models/Factura";
 import Orden from "../Models/Orden";
 import Cobro from "../Models/Cobro";
+import TrabajoTaller from "../Models/TrabajoTaller";
 import { Cliente } from "../Models/catalogos";
 import { recalcularOrden } from "./trabajoService";
 import { filtroCobrosDeFactura, recalcularEstadoOrden, recalcularFacturas } from "./cobroService";
@@ -84,6 +85,8 @@ export const eliminarFactura = async (userIdRaw: string, facturaId: string) => {
   const factura = await Factura.findOne({ _id: facturaId, userId });
   if (!factura) return null;
   if (await Cobro.exists({ userId, ...filtroCobrosDeFactura(factura._id) })) throw new DatosInvalidosError("No se puede eliminar una factura con cobros vinculados.");
+  const taller = await TrabajoTaller.findOne({ userId, facturaId: factura._id }).select("numero").lean<{ numero: string }>();
+  if (taller) throw new DatosInvalidosError(`La factura está vinculada al trabajo de taller ${taller.numero}. Quitala de ese trabajo primero.`);
   await factura.deleteOne();
   if (factura.ordenId) await recalcularEstadoOrden(factura.ordenId, userId);
   return factura;

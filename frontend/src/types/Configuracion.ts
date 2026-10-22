@@ -3,7 +3,8 @@
 export const CONDICIONES_IVA = ["Responsable Inscripto", "Monotributista", "Exento", "Consumidor Final", "Otro"] as const;
 export const CATEGORIAS_LABOR = ["General", "Fry Dragon"] as const;
 export const ROLES_PERSONA = ["Maquinista", "Ayudante", "Operador", "Administración", "Otro"] as const;
-export const TIPOS_MAQUINA = ["Podadora lateral", "Podadora techera", "Tractor", "Camioneta", "Otro"] as const;
+/** Las máquinas son de dos clases: podadora lateral y podadora techera. */
+export const TIPOS_MAQUINA = ["Podadora lateral", "Podadora techera"] as const;
 export const TIPOS_CUENTA = ["Cuenta corriente", "Caja de ahorro", "Otra"] as const;
 export const IMPUESTOS_RETENCION = ["IVA", "Ganancias", "IIBB", "SUSS", "Otro"] as const;
 
@@ -64,7 +65,8 @@ export interface Persona extends CatalogoBase {
 
 export interface Maquina extends CatalogoBase {
   nombre: string;
-  tipo: (typeof TIPOS_MAQUINA)[number];
+  /** Puede traer un tipo anterior (Tractor, Camioneta, Otro) en registros viejos. */
+  tipo: (typeof TIPOS_MAQUINA)[number] | string;
   responsableId?: string;
   patente: string;
 }

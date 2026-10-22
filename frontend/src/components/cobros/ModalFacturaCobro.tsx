@@ -28,14 +28,16 @@ interface Props {
   factura: FacturaEditable | null;
   clientes: Cliente[];
   ordenes: Orden[];
+  /** Valores para una factura nueva (ej. desde un trabajo de taller). */
+  inicial?: Partial<FacturaInput>;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (factura?: { _id: string; numero: string }) => void;
 }
 
 const FORM_ID = "form-factura-cobro";
 const vacio = (): FacturaInput => ({ numero: "", fecha: todayInputValue(), clienteId: "", ordenId: "", neto: "", iva: "", observaciones: "", enlaceCorreo: "" });
 
-export default function ModalFacturaCobro({ open, factura, clientes, ordenes, onClose, onSaved }: Props) {
+export default function ModalFacturaCobro({ open, factura, clientes, ordenes, inicial, onClose, onSaved }: Props) {
   const { notify } = useFeedback();
   const [form, setForm] = useState<FacturaInput>(vacio);
   const [snapshot, setSnapshot] = useState("");
@@ -45,7 +47,7 @@ export default function ModalFacturaCobro({ open, factura, clientes, ordenes, on
 
   useEffect(() => {
     if (!open) return;
-    const inicial = factura
+    const base: FacturaInput = factura
       ? {
           numero: factura.numero,
           fecha: factura.fecha.slice(0, 10),
@@ -56,11 +58,12 @@ export default function ModalFacturaCobro({ open, factura, clientes, ordenes, on
           observaciones: factura.observaciones ?? "",
           enlaceCorreo: factura.enlaceCorreo ?? "",
         }
-      : vacio();
-    setForm(inicial);
-    setSnapshot(JSON.stringify(inicial));
+      : { ...vacio(), ...inicial };
+    setForm(base);
+    setSnapshot(JSON.stringify(base));
     setErrores({});
     setErrorServidor("");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, factura, clientes]);
 
   const set = <K extends keyof FacturaInput>(campo: K, valor: FacturaInput[K]) => {
@@ -89,10 +92,9 @@ export default function ModalFacturaCobro({ open, factura, clientes, ordenes, on
     }
     setGuardando(true);
     try {
-      if (factura) await actualizarFactura(factura._id, form);
-      else await crearFactura(form);
+      const guardada = factura ? await actualizarFactura(factura._id, form) : await crearFactura(form);
       notify({ type: "success", title: factura ? "Factura actualizada" : "Factura cargada" });
-      onSaved();
+      onSaved(guardada);
     } catch (requestError) {
       setErrorServidor(getErrorMessage(requestError, "No se pudo guardar la factura."));
     } finally {

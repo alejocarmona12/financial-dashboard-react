@@ -20,6 +20,8 @@ import { PLAZO_COBRO_PREDETERMINADO,
 } from "../Models/catalogos";
 import { responderErrorGuardado } from "../utils/httpErrors";
 import DetalleOrdenCompra from "../Models/DetalleOrdenCompra";
+import TrabajoTaller from "../Models/TrabajoTaller";
+import Mantenimiento from "../Models/Mantenimiento";
 import { DatosInvalidosError, fecha, importe, opcion, texto, textoOpcional, validarIdParam } from "../utils/validation";
 
 type Datos = Record<string, unknown>;
@@ -229,6 +231,10 @@ export const personasRouter = crearRouterCatalogo({
   enUso: async (id, userId) => {
     const enTrabajos = await usadoEnTrabajos("equipo.personaId", id, userId);
     if (enTrabajos) return enTrabajos;
+    const enMantenimiento = await Mantenimiento.countDocuments({ personas: id, userId });
+    if (enMantenimiento) return `No se puede eliminar: figura en ${enMantenimiento} ${enMantenimiento === 1 ? "mantenimiento" : "mantenimientos"}. Desactivala para que no aparezca en las listas.`;
+    const enTaller = await TrabajoTaller.countDocuments({ personas: id, userId });
+    if (enTaller) return `No se puede eliminar: figura en ${enTaller} ${enTaller === 1 ? "trabajo" : "trabajos"} de taller. Desactivala para que no aparezca en las listas.`;
     const maquinas = await Maquina.countDocuments({ responsableId: id, userId });
     return maquinas ? `No se puede eliminar: es responsable de ${maquinas} ${maquinas === 1 ? "máquina" : "máquinas"}. Desactivala o cambiá primero el responsable.` : null;
   },
@@ -246,13 +252,18 @@ export const personasRouter = crearRouterCatalogo({
 export const maquinasRouter = crearRouterCatalogo({
   modelo: Maquina,
   nombre: "la máquina",
-  enUso: (id, userId) => usadoEnTrabajos("maquinaId", id, userId),
+  enUso: async (id, userId) => {
+    const enTrabajos = await usadoEnTrabajos("maquinaId", id, userId);
+    if (enTrabajos) return enTrabajos;
+    const n = await Mantenimiento.countDocuments({ maquinaId: id, userId });
+    return n ? `No se puede eliminar: tiene ${n} ${n === 1 ? "mantenimiento registrado" : "mantenimientos registrados"}. Desactivala para que no aparezca en las listas.` : null;
+  },
   duplicado: "Ya existe una máquina con ese nombre.",
   orden: { nombre: 1 },
   clave: (d) => claveDe(d.nombre),
   validar: async (d, userId) => ({
     nombre: texto(d.nombre, "El nombre", { max: 120 }),
-    tipo: opcion(d.tipo ?? "Otro", TIPOS_MAQUINA, "El tipo de máquina"),
+    tipo: opcion(d.tipo, TIPOS_MAQUINA, "Tipo de máquina (podadora lateral o techera)"),
     responsableId: await referencia(d.responsableId, Persona, userId, "El responsable"),
     patente: textoOpcional(d.patente, "La patente", { max: 20 }),
     observaciones: textoOpcional(d.observaciones, "Las observaciones"),

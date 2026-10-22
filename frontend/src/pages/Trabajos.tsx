@@ -104,8 +104,8 @@ export default function Trabajos() {
   return (
     <div className={styles.page}>
       <PageHeader
-        title="Trabajos"
-        description="Partes diarios de poda: qué se hizo, dónde, cuántas plantas y quién. Con esto se arma lo que hay que facturar y lo que hay que pagarle a cada maquinista."
+        title="Trabajos máquinas"
+        description="Partes diarios de poda en el campo: qué se hizo, dónde, cuántas plantas y quién. Con esto se arma lo que hay que facturar y lo que hay que pagarle a cada maquinista."
         actions={<Button icon={<Plus size={18} />} onClick={() => setModal({ open: true, trabajo: null })} disabled={faltaConfiguracion}>Nuevo trabajo</Button>}
       />
 

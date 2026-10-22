@@ -154,19 +154,20 @@ export default function Configuracion() {
     { name: "nombre", label: "Nombre", required: true },
     { name: "tipo", label: "Tipo", type: "select", required: true, options: opciones(TIPOS_MAQUINA) },
     { name: "responsableId", label: "Responsable", type: "select", options: personas.filter((p) => p.activo).map((p) => ({ value: p._id, label: p.nombre })) },
-    { name: "patente", label: "Patente o identificación" },
+    { name: "patente", label: "Código", placeholder: "Ej.: PHT003", hint: "El código con el que identifican la máquina." },
     { name: "observaciones", label: "Observaciones", type: "textarea" },
   ];
   const columnasMaquina: ColumnaDef<Maquina>[] = [
     { label: "Máquina", render: (m) => <strong>{m.nombre}</strong> },
     { label: "Tipo", render: (m) => m.tipo },
     { label: "Responsable", render: (m) => texto(m.responsableId ? nombrePersona.get(m.responsableId) : "") },
-    { label: "Patente", render: (m) => <span className={styles.mono}>{texto(m.patente)}</span> },
+    { label: "Código", render: (m) => <span className={styles.mono}>{texto(m.patente)}</span> },
   ];
   const sugerenciasMaquinas: Sugerencias = {
     items: SUGERENCIAS.maquinas,
-    describir: (i) => `${i.nombre} · ${i.tipo} · ${i.responsable}${idPersona(i.responsable) ? "" : " (persona sin cargar)"}`,
-    clave: (i) => claveDe(i.nombre),
+    describir: (i) => [i.nombre, i.tipo, i.responsable ? `${i.responsable}${idPersona(i.responsable) ? "" : " (persona sin cargar)"}` : ""].filter(Boolean).join(" · "),
+    // Se compara por código (PHT003…): así no se duplica una máquina cargada con otro nombre.
+    clave: (i) => claveDe(i.patente || i.nombre),
     preparar: ({ responsable, ...resto }) => ({ ...resto, responsableId: idPersona(responsable) }),
   };
 
@@ -295,7 +296,7 @@ export default function Configuracion() {
             <CatalogoSection<Maquina>
               catalogo="maquinas"
               titulo="Máquinas"
-              descripcion="Equipos de trabajo y su responsable."
+              descripcion="Podadoras laterales y techeras, con su código y responsable."
               singular="máquina"
               icono={<Tractor size={18} />}
               campos={camposMaquina}
@@ -303,7 +304,7 @@ export default function Configuracion() {
               vacio={() => ({ nombre: "", tipo: "Podadora lateral", responsableId: "", patente: "", observaciones: "" })}
               aFormulario={(m) => ({ nombre: m.nombre, tipo: m.tipo, responsableId: m.responsableId ?? "", patente: m.patente ?? "", observaciones: m.observaciones ?? "" })}
               nombreDe={(m) => m.nombre}
-              claveItem={(m) => claveDe(m.nombre)}
+              claveItem={(m) => claveDe(m.patente || m.nombre)}
               sugerencias={sugerenciasMaquinas}
             />
           </>
