@@ -23,6 +23,7 @@ import Importar from "./pages/Importar";
 import Cobros from "./pages/Cobros";
 import Taller from "./pages/Taller";
 import Mantenimiento from "./pages/Mantenimiento";
+import Compras from "./pages/Compras";
 import { FeedbackProvider } from "./components/ui";
 import NotFound from "./pages/NotFound";
 import { clearSession, getSessionState } from "./utils/session";
@@ -79,6 +80,7 @@ function App() {
             <Route path="/facturas" element={<Navigate to="/facturacion" replace />} />
             <Route path="/gastos-combustible" element={<FuelExpenses />} />
             <Route path="/mantenimiento" element={<Mantenimiento />} />
+            <Route path="/compras" element={<Compras />} />
             <Route path="/ordenes-compra" element={<OrdenesCompra />} />
             <Route path="/importar" element={<Importar />} />
             <Route path="/ingresos" element={<FinancialRecordsPage type="income" />} />

@@ -9,6 +9,7 @@ import {
   LayoutDashboard,
   LogOut,
   ReceiptText,
+  ShoppingCart,
   SlidersHorizontal,
   Tractor,
   TrendingDown,
@@ -57,6 +58,7 @@ const groups: NavGroup[] = [
     items: [
       { label: "Ingresos", to: "/ingresos", Icon: BarChart3 },
       { label: "Gastos", to: "/gastos", Icon: TrendingDown },
+      { label: "Compras e IVA", to: "/compras", Icon: ShoppingCart },
       { label: "Combustible", to: "/gastos-combustible", Icon: Fuel },
       { label: "Mantenimiento", to: "/mantenimiento", Icon: Cog },
     ],

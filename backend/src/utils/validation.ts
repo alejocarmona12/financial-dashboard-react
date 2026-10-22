@@ -82,3 +82,20 @@ export const enlaceOpcional = (value: unknown, campo: string) => {
   if (url!.protocol !== "https:") fail(`${campo}: el enlace tiene que empezar con https://.`);
   return url!.toString();
 };
+
+/** CUIT/CUIL opcional: 11 dígitos con dígito verificador válido. Devuelve "XX-XXXXXXXX-X". */
+export const cuitOpcional = (value: unknown, campo = "El CUIT") => {
+  const raw = String(value ?? "").trim();
+  if (!raw) return "";
+  const digits = raw.replace(/\D/g, "");
+  if (digits.length !== 11) throw new DatosInvalidosError(`${campo} debe tener 11 dígitos.`);
+  const pesos = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
+  const suma = pesos.reduce((acc, peso, i) => acc + peso * Number(digits[i]), 0);
+  const resto = 11 - (suma % 11);
+  const verificador = resto === 11 ? 0 : resto === 10 ? 9 : resto;
+  if (verificador !== Number(digits[10])) throw new DatosInvalidosError(`${campo} no es válido (revisá el dígito verificador).`);
+  return `${digits.slice(0, 2)}-${digits.slice(2, 10)}-${digits[10]}`;
+};
+
+/** Solo los 11 dígitos de un CUIT (para comparar). */
+export const digitosCuit = (value: unknown) => String(value ?? "").replace(/\D/g, "");

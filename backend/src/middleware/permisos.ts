@@ -32,6 +32,7 @@ export const PERMISOS = {
   taller: { lectura: [D, C], escritura: [D] },
   facturas: { lectura: [D, C], escritura: [D, C] },
   cobros: { lectura: [D, C], escritura: [D, C] },
+  compras: { lectura: [D, C], escritura: [D, C] }, // compras, proveedores y comprobantes de ARCA
   importacion: { lectura: [D], escritura: [D] },
   combustible: { lectura: [D, C, M], escritura: [D, M] },
   mantenimiento: { lectura: [D, C, M], escritura: [D, M] },

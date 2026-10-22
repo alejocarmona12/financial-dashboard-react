@@ -31,7 +31,7 @@ export const rolActual = (): Rol => leerSesion().rol ?? "dueño";
 
 type Modulo =
   | "dashboard" | "presupuestos" | "trabajos" | "taller" | "ordenes" | "importacion" | "facturacion" | "cobros"
-  | "finanzas" | "combustible" | "mantenimiento" | "configuracion" | "usuarios";
+  | "compras" | "finanzas" | "combustible" | "mantenimiento" | "configuracion" | "usuarios";
 
 const D: Rol = "dueño";
 const C: Rol = "contador";
@@ -46,6 +46,7 @@ const PERMISOS: Record<Modulo, { ver: Rol[]; editar: Rol[] }> = {
   importacion: { ver: [D], editar: [D] },
   facturacion: { ver: [D, C], editar: [D, C] },
   cobros: { ver: [D, C], editar: [D, C] },
+  compras: { ver: [D, C], editar: [D, C] },
   finanzas: { ver: [D, C], editar: [D, C] },
   combustible: { ver: [D, C, M], editar: [D, M] },
   mantenimiento: { ver: [D, C, M], editar: [D, M] },
@@ -66,6 +67,7 @@ const RUTAS: Record<string, Modulo> = {
   "/cobros": "cobros",
   "/ingresos": "finanzas",
   "/gastos": "finanzas",
+  "/compras": "compras",
   "/gastos-combustible": "combustible",
   "/mantenimiento": "mantenimiento",
   "/configuracion": "configuracion",

@@ -1,0 +1,28 @@
+.page { max-width: 1320px; padding: 28px clamp(16px, 3vw, 36px) 48px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 14px; }
+.filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; padding: 14px 16px; border-bottom: 1px solid var(--border); }
+.filters label { display: flex; flex-direction: column; gap: 4px; font-size: 0.75rem; font-weight: 600; color: var(--text-2); }
+.filters input, .filters select { min-height: 38px; padding: 0 10px; border: 1px solid var(--border-control); border-radius: 8px; background: var(--surface, #fff); color: var(--text); font: inherit; font-size: 0.875rem; }
+.padded { padding: 20px; }
+.mono { font-family: var(--font-mono, "IBM Plex Mono", monospace); font-size: 0.75rem; }
+.muted { color: var(--text-2); font-size: 0.8125rem; }
+.negativo { color: var(--negative, #b42318); }
+.etiqueta { display: inline-block; padding: 1px 6px; border-radius: 6px; background: var(--surface-muted, #f2f4ef); color: var(--text-2); font-size: 0.6875rem; font-weight: 600; }
+.desc { max-width: 280px; }
+.nota { margin: 0; color: var(--text-2); font-size: 0.8125rem; }
+.aviso { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--warning-soft, #fff6e0); color: var(--text); font-size: 0.8125rem; }
+.avisoTexto { color: var(--warning-strong, #8a5a00); font-size: 0.8125rem; }
+.errorTexto { color: var(--negative, #b42318); font-size: 0.8125rem; }
+.bloque { border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px 14px; margin: 0; min-width: 0; }
+.bloque legend { padding: 0 6px; font-size: 0.8125rem; font-weight: 600; }
+.alicuotas { display: flex; flex-direction: column; gap: 10px; }
+.alicuotaFila { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.importar { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.planCabecera { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; }
+.planCabecera span { color: var(--text-2); font-size: 0.8125rem; font-family: var(--font-mono, "IBM Plex Mono", monospace); }
+.resumen { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); gap: 10px; margin: 0; }
+.resumen div { padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; }
+.resumen dt { color: var(--text-2); font-size: 0.75rem; font-weight: 600; }
+.resumen dd { margin: 2px 0 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tablaPlan { max-height: 380px; overflow: auto; border: 1px solid var(--border); border-radius: 10px; }
+@media (max-width: 640px) { .page { padding: 20px 16px 36px; } .alicuotaFila { grid-template-columns: 1fr; } }

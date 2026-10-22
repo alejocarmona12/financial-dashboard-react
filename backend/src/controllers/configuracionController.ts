@@ -22,7 +22,7 @@ import { responderErrorGuardado } from "../utils/httpErrors";
 import DetalleOrdenCompra from "../Models/DetalleOrdenCompra";
 import TrabajoTaller from "../Models/TrabajoTaller";
 import Mantenimiento from "../Models/Mantenimiento";
-import { DatosInvalidosError, fecha, importe, opcion, texto, textoOpcional, validarIdParam } from "../utils/validation";
+import { DatosInvalidosError, cuitOpcional, fecha, importe, opcion, texto, textoOpcional, validarIdParam } from "../utils/validation";
 
 type Datos = Record<string, unknown>;
 
@@ -36,20 +36,6 @@ export const claveDe = (...partes: unknown[]) =>
     .toLowerCase()
     .replace(/\s+/g, " ")
     .trim();
-
-/** CUIT/CUIL opcional: 11 dígitos con dígito verificador válido. Devuelve "XX-XXXXXXXX-X". */
-const cuitOpcional = (value: unknown, campo = "El CUIT") => {
-  const raw = String(value ?? "").trim();
-  if (!raw) return "";
-  const digits = raw.replace(/\D/g, "");
-  if (digits.length !== 11) throw new DatosInvalidosError(`${campo} debe tener 11 dígitos.`);
-  const pesos = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
-  const suma = pesos.reduce((acc, peso, i) => acc + peso * Number(digits[i]), 0);
-  const resto = 11 - (suma % 11);
-  const verificador = resto === 11 ? 0 : resto === 10 ? 9 : resto;
-  if (verificador !== Number(digits[10])) throw new DatosInvalidosError(`${campo} no es válido (revisá el dígito verificador).`);
-  return `${digits.slice(0, 2)}-${digits.slice(2, 10)}-${digits[10]}`;
-};
 
 const emailOpcional = (value: unknown) => {
   const email = textoOpcional(value, "El email", { max: 120 });
