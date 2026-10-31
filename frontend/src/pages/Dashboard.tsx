@@ -10,13 +10,20 @@ import {
   Clock,
   FileText,
   Fuel,
+  Landmark,
   LineChart,
+  PiggyBank,
+  ReceiptText,
   RefreshCw,
+  Scale,
+  ShoppingCart,
   TrendingDown,
   TrendingUp,
 } from "lucide-react";
-import { obtenerResumenDashboard, type AttentionItem, type DashboardSummary } from "../services/DashboardService";
-import { Button, Card, EmptyState, ErrorMessage, KpiCard, PageHeader, Skeleton, StatusBadge } from "../components/ui";
+import { obtenerResumenDashboard, obtenerResumenFiscal, type AttentionItem, type DashboardSummary, type ResumenFiscal } from "../services/DashboardService";
+import { Button, Card, EmptyState, ErrorMessage, KpiCard, PageHeader, Skeleton, StatusBadge, Tabs } from "../components/ui";
+import SelectorAnio from "../components/compartidos/SelectorAnio";
+import { useAnioTrabajo } from "../utils/anioTrabajo";
 import { formatDate, formatLiters, formatMoney } from "../utils/format";
 import styles from "./Dashboard.module.css";
 
@@ -31,16 +38,17 @@ const ORIGIN: Record<string, { label: string; tone: "success" | "info" | "neutra
 };
 const ATTENTION_PREVIEW = 6;
 
-const currentYear = new Date().getFullYear();
-const YEARS = Array.from({ length: 5 }, (_, index) => currentYear - index);
-
 const periodLabel = (month: string, year: number) =>
-  month === "all" ? "todo el historial" : month === "year" ? `el año ${year}` : `${MONTHS[Number(month)].toLowerCase()} ${year}`;
+  month === "year" ? `el año ${year}` : `${MONTHS[Number(month)].toLowerCase()} ${year}`;
+
+const pct = (v: number | null) => (v === null ? "" : ` · ${v.toLocaleString("es-AR", { maximumFractionDigits: 1 })} %`);
 
 export default function Dashboard() {
-  const [month, setMonth] = useState(String(new Date().getMonth()));
-  const [year, setYear] = useState(currentYear);
+  // Año compartido con el resto del sistema; dentro del año se puede elegir un mes.
+  const [year, setYear] = useAnioTrabajo();
+  const [month, setMonth] = useState("year");
   const [data, setData] = useState<DashboardSummary | null>(null);
+  const [fiscal, setFiscal] = useState<ResumenFiscal | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
@@ -50,10 +58,11 @@ export default function Dashboard() {
     let active = true;
     setLoading(true);
     setError("");
-    obtenerResumenDashboard(month, year)
-      .then((response) => {
+    Promise.all([obtenerResumenDashboard(month, year), obtenerResumenFiscal(year, month === "year" ? undefined : Number(month) + 1)])
+      .then(([response, resumen]) => {
         if (!active) return;
         setData(response);
+        setFiscal(resumen);
         setUpdatedAt(new Date());
       })
       .catch(() => {
@@ -81,25 +90,16 @@ export default function Dashboard() {
             {updatedAt && <span className={styles.updated}> · Actualizado {updatedAt.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" })}</span>}
           </>
         }
-        actions={
-          <>
-            <label className={styles.periodField}>
-              <span>Período</span>
-              <select value={month} onChange={(event) => setMonth(event.target.value)}>
-                {MONTHS.map((name, index) => <option key={name} value={index}>{name}</option>)}
-                <option value="year">Todo el año</option>
-                <option value="all">Todo el historial</option>
-              </select>
-            </label>
-            <label className={styles.periodField}>
-              <span>Año</span>
-              <select value={year} onChange={(event) => setYear(Number(event.target.value))} disabled={month === "all"}>
-                {YEARS.map((value) => <option key={value} value={value}>{value}</option>)}
-              </select>
-            </label>
-          </>
-        }
       />
+      <SelectorAnio anio={year} onChange={(a) => { setYear(a); setMonth("year"); }}>
+        <label>
+          Período
+          <select value={month} onChange={(event) => setMonth(event.target.value)}>
+            <option value="year">Todo {year}</option>
+            {MONTHS.map((name, index) => <option key={name} value={index}>{name} {year}</option>)}
+          </select>
+        </label>
+      </SelectorAnio>
 
       {loading && !data ? (
         <LoadingState />
@@ -108,13 +108,16 @@ export default function Dashboard() {
           <ErrorMessage>{error}</ErrorMessage>
           <div><Button variant="secondary" icon={<RefreshCw size={16} />} onClick={retry}>Reintentar</Button></div>
         </div>
-      ) : data && !data.hasData ? (
+      ) : data && !data.hasData && !fiscal?.hayDatos ? (
         <WelcomeState />
       ) : data ? (
         <div className={`${styles.stack} ${loading ? styles.refreshing : ""}`} aria-busy={loading}>
-          <section className={styles.kpis} aria-label="Indicadores principales">
+          {fiscal && <FacturadoPanel fiscal={fiscal} label={label} />}
+
+          <h2 className={styles.sectionTitle}>Caja <small>Lo que entró al banco y lo que se pagó</small></h2>
+          <section className={styles.kpis} aria-label="Caja">
             <KpiCard
-              label="Ingresos"
+              label="Cobrado"
               value={formatMoney(data.summary.ingresos)}
               detail={data.summary.ingresos > 0 ? `Acreditados en ${label}` : `Sin ingresos en ${label}`}
               tone="positive"
@@ -122,7 +125,7 @@ export default function Dashboard() {
               to="/ingresos"
             />
             <KpiCard
-              label="Gastos"
+              label="Pagado"
               value={formatMoney(data.summary.gastos)}
               detail={data.summary.gastos > 0 ? "Combustible y movimientos manuales" : `Sin gastos en ${label}`}
               tone="negative"
@@ -130,9 +133,9 @@ export default function Dashboard() {
               to="/gastos"
             />
             <KpiCard
-              label="Resultado"
+              label="Resultado de caja"
               value={formatMoney(data.summary.balance)}
-              detail="Ingresos menos gastos del período"
+              detail="Cobrado menos pagado del período"
               tone="brand"
               valueTone={data.summary.balance > 0 ? "positive" : data.summary.balance < 0 ? "negative" : undefined}
               icon={<LineChart size={16} />}
@@ -150,12 +153,15 @@ export default function Dashboard() {
           </section>
 
           <div className={styles.row}>
-            <IncomeChart data={data} year={year} />
+            <IncomeChart data={data} fiscal={fiscal} year={year} />
             <CommercialCycle cycle={data.cycle} />
           </div>
 
           <div className={styles.row}>
-            <AttentionPanel items={data.attention} />
+            <AttentionPanel items={[
+              ...(fiscal?.avisos ?? []).map((a): AttentionItem => ({ tipo: "impuestos", id: a.id, titulo: a.id === "iva-mes" ? `${a.titulo}: ${formatMoney(fiscal?.iva.aPagar ?? 0)}` : a.titulo, detalle: a.detalle, ruta: a.ruta, prioridad: a.prioridad })),
+              ...data.attention,
+            ]} />
             <FuelPanel fuel={data.fuel} label={label} />
           </div>
 
@@ -163,6 +169,45 @@ export default function Dashboard() {
         </div>
       ) : null}
     </div>
+  );
+}
+
+function FacturadoPanel({ fiscal, label }: { fiscal: ResumenFiscal; label: string }) {
+  const g = fiscal.ganancias;
+  const r = fiscal.rentabilidad;
+  return (
+    <>
+      <h2 className={styles.sectionTitle}>Facturado <small>Según ARCA, sin IVA · {label}</small></h2>
+      <section className={styles.kpis} aria-label="Facturado según ARCA">
+        <KpiCard label="Ventas" value={formatMoney(fiscal.ventas.neto)} detail={`${fiscal.ventas.cantidad} comprobantes emitidos`} tone="positive" icon={<ReceiptText size={16} />} to="/compras" />
+        <KpiCard label="Compras y gastos" value={formatMoney(fiscal.compras.gasto)} detail={`${fiscal.compras.cantidad} comprobantes recibidos`} tone="negative" icon={<ShoppingCart size={16} />} to="/compras" />
+        <KpiCard label="Resultado facturado" value={formatMoney(fiscal.resultadoFacturado)} detail="Ventas menos compras (antes de sueldos e impuestos)" tone="brand" valueTone={fiscal.resultadoFacturado > 0 ? "positive" : fiscal.resultadoFacturado < 0 ? "negative" : undefined} icon={<LineChart size={16} />} />
+        <KpiCard
+          label={`IVA · ${fiscal.iva.etiqueta}`}
+          value={fiscal.iva.aPagar > 0 ? formatMoney(fiscal.iva.aPagar) : formatMoney(fiscal.iva.aFavorAlCierre)}
+          detail={fiscal.iva.aPagar > 0 ? `A pagar estimado${fiscal.iva.provisorio ? " · provisorio" : ""}` : "Saldo a favor"}
+          tone={fiscal.iva.aPagar > 0 ? "warning" : "positive"}
+          icon={<Landmark size={16} />}
+          to="/impuestos"
+        />
+        <KpiCard
+          label={`Ganancias ${fiscal.anio}`}
+          value={g.faltanDatos ? "Faltan datos" : formatMoney(Math.abs(g.saldo ?? 0))}
+          detail={g.faltanDatos ? `Ganancia neta a la fecha ${formatMoney(g.gananciaNeta)}` : (g.saldo ?? 0) > 0 ? `A pagar · impuesto ${formatMoney(g.impuesto ?? 0)}` : "A favor"}
+          tone={g.faltanDatos ? "neutral" : (g.saldo ?? 0) > 0 ? "negative" : "positive"}
+          icon={<Scale size={16} />}
+          to="/impuestos?ver=ganancias"
+        />
+        <KpiCard
+          label="Rentabilidad de máquinas"
+          value={r.ingresos ? formatMoney(r.margen) : "Sin trabajos"}
+          detail={r.ingresos ? `Margen operativo${pct(r.margenPorcentaje)}${r.mejor ? ` · mejor: ${r.mejor.nombre}` : ""}${r.peor ? ` · menor: ${r.peor.nombre}` : ""}` : "Cargá los trabajos para ver cuánto deja cada máquina"}
+          tone="info"
+          icon={<PiggyBank size={16} />}
+          to="/rentabilidad"
+        />
+      </section>
+    </>
   );
 }
 
@@ -199,25 +244,32 @@ function WelcomeState() {
   );
 }
 
-function IncomeChart({ data, year }: { data: DashboardSummary; year: number }) {
-  const months = data.charts.financialByMonth;
+function IncomeChart({ data, fiscal, year }: { data: DashboardSummary; fiscal: ResumenFiscal | null; year: number }) {
+  const [vista, setVista] = useState<"facturado" | "caja">(fiscal?.hayDatos ? "facturado" : "caja");
+  const facturado = vista === "facturado";
+  const months = useMemo(
+    () => (facturado ? (fiscal?.mensual ?? []).map((m) => ({ month: m.mes, income: m.ventas, expense: m.compras })) : data.charts.financialByMonth),
+    [facturado, fiscal, data],
+  );
   const max = useMemo(() => Math.max(0, ...months.flatMap((item) => [item.income, item.expense])), [months]);
   const totals = months.reduce((acc, item) => ({ income: acc.income + item.income, expense: acc.expense + item.expense }), { income: 0, expense: 0 });
+  const nombres = facturado ? { income: "Ventas", expense: "Compras" } : { income: "Cobrado", expense: "Pagado" };
 
   return (
     <Card
       className={styles.wide}
-      title="Ingresos y gastos"
-      subtitle={`Por mes · ${year}`}
+      title={facturado ? "Ventas y compras (ARCA)" : "Cobrado y pagado (caja)"}
+      subtitle={`Por mes · ${year}${facturado ? " · sin IVA" : ""}`}
       actions={max > 0 ? (
         <div className={styles.legend}>
-          <span><i className={styles.incomeKey} />Ingresos</span>
-          <span><i className={styles.expenseKey} />Gastos</span>
+          <span><i className={styles.incomeKey} />{nombres.income}</span>
+          <span><i className={styles.expenseKey} />{nombres.expense}</span>
         </div>
       ) : undefined}
     >
+      <Tabs<"facturado" | "caja"> label="Vista del gráfico" tabs={[{ id: "facturado", label: "Facturado" }, { id: "caja", label: "Caja" }]} active={vista} onChange={setVista} />
       {max === 0 ? (
-        <EmptyState icon={<LineChart size={20} />} title={`Sin movimientos en ${year}`} description="Cuando se registren cobros acreditados o gastos, el gráfico mostrará la evolución mes a mes." />
+        <EmptyState icon={<LineChart size={20} />} title={`Sin movimientos en ${year}`} description={facturado ? "Importá los comprobantes de ARCA para ver las ventas y compras de cada mes." : "Cuando se registren cobros acreditados o gastos, el gráfico mostrará la evolución mes a mes."} />
       ) : (
         <>
           <div className={styles.chart} role="img" aria-label={`Ingresos ${formatMoney(totals.income)} y gastos ${formatMoney(totals.expense)} en ${year}`}>
@@ -225,16 +277,16 @@ function IncomeChart({ data, year }: { data: DashboardSummary; year: number }) {
             {months.map((item) => (
               <div className={styles.chartColumn} key={item.month}>
                 <div className={styles.bars}>
-                  <span className={styles.incomeBar} style={{ height: `${(item.income / max) * 100}%` }} title={`${MONTHS[item.month - 1]} · Ingresos ${formatMoney(item.income)}`} />
-                  <span className={styles.expenseBar} style={{ height: `${(item.expense / max) * 100}%` }} title={`${MONTHS[item.month - 1]} · Gastos ${formatMoney(item.expense)}`} />
+                  <span className={styles.incomeBar} style={{ height: `${(Math.max(0, item.income) / max) * 100}%` }} title={`${MONTHS[item.month - 1]} · ${nombres.income} ${formatMoney(item.income)}`} />
+                  <span className={styles.expenseBar} style={{ height: `${(Math.max(0, item.expense) / max) * 100}%` }} title={`${MONTHS[item.month - 1]} · ${nombres.expense} ${formatMoney(item.expense)}`} />
                 </div>
                 <small>{SHORT_MONTHS[item.month - 1]}</small>
               </div>
             ))}
           </div>
           <div className={styles.chartTotals}>
-            <span>Ingresos del año <strong className={styles.positive}>{formatMoney(totals.income)}</strong></span>
-            <span>Gastos del año <strong className={styles.negative}>{formatMoney(totals.expense)}</strong></span>
+            <span>{nombres.income} del año <strong className={styles.positive}>{formatMoney(totals.income)}</strong></span>
+            <span>{nombres.expense} del año <strong className={styles.negative}>{formatMoney(totals.expense)}</strong></span>
           </div>
         </>
       )}

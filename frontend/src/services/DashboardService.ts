@@ -52,7 +52,7 @@ export interface DashboardSummary {
 }
 
 export interface AttentionItem {
-  tipo: "oc_pendiente" | "oc_facturada_sin_cobro" | "factura_pendiente" | "cobro_pendiente" | "presupuesto_enviado";
+  tipo: "oc_pendiente" | "oc_facturada_sin_cobro" | "factura_pendiente" | "cobro_pendiente" | "presupuesto_enviado" | "impuestos";
   titulo: string;
   detalle: string;
   prioridad: "alta" | "media" | "baja";
@@ -77,3 +77,21 @@ export const obtenerDetalleFinanciero = async (): Promise<FinancialRecord[]> => 
   const response = await api.get<FinancialRecord[]>("/dashboard/financial-breakdown");
   return response.data;
 };
+
+/** Ventas y compras de ARCA, IVA, Ganancias y rentabilidad del período (año y, opcional, mes). */
+export interface ResumenFiscal {
+  anio: number;
+  mes: number | null;
+  hayDatos: boolean;
+  ventas: { neto: number; cantidad: number };
+  compras: { gasto: number; cantidad: number };
+  resultadoFacturado: number;
+  iva: { etiqueta: string; aPagar: number; aFavorAlCierre: number; provisorio: boolean };
+  ganancias: { faltanDatos: boolean; gananciaNeta: number; impuesto: number | null; saldo: number | null };
+  rentabilidad: { ingresos: number; margen: number; margenPorcentaje: number | null; mejor: { nombre: string; margen: number } | null; peor: { nombre: string; margen: number } | null };
+  mensual: Array<{ mes: number; ventas: number; compras: number; provisorio: boolean }>;
+  avisos: Array<{ id: string; titulo: string; detalle: string; ruta: string; prioridad: "alta" | "media" }>;
+}
+
+export const obtenerResumenFiscal = async (anio: number, mes?: number) =>
+  (await api.get<ResumenFiscal>("/dashboard/fiscal", { params: { anio, ...(mes ? { mes } : {}) } })).data;

@@ -7,3 +7,6 @@
 .activo { background: var(--brand); border-color: var(--brand); color: var(--on-brand, #fff); }
 .ayuda { margin-left: auto; color: var(--text-2); font-size: 0.75rem; }
 @media (max-width: 640px) { .ayuda { margin-left: 0; width: 100%; } }
+.extra label { display: flex; align-items: center; gap: 8px; }
+.extra { display: flex; align-items: center; gap: 8px; font-size: 0.8125rem; font-weight: 600; color: var(--text-2); }
+.extra select { min-height: 36px; padding: 0 10px; border: 1px solid var(--border-control, var(--border)); border-radius: 8px; background: var(--surface, #fff); color: var(--text); font: inherit; font-weight: 500; }

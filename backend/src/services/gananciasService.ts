@@ -16,6 +16,16 @@ import { signo, ventasMensuales } from "./ivaService";
 // Es una estimación para planificar: la declaración la presenta el contador.
 
 type Datos = Record<string, unknown>;
+
+/** Gasto de una compra (con signo): en A y M lo que no es IVA computable ni percepciones;
+ *  en B, C y otros, el total sin percepciones (el IVA es costo). Expresión de agregación. */
+export const GASTO_COMPRA = {
+  $cond: [
+    { $in: ["$letra", ["A", "M"]] },
+    { $add: [signo("netoGravado"), signo("noGravado"), signo("exento"), { $cond: ["$notaCredito", { $multiply: [{ $ifNull: ["$otrosConceptos", 0] }, -1] }, { $ifNull: ["$otrosConceptos", 0] }] }] },
+    { $subtract: [signo("total"), signo("otrosTributos")] },
+  ],
+};
 export interface Tramo { desde: number; hasta?: number; fijo: number; porcentaje: number }
 export interface Concepto { concepto: string; importe: number }
 
@@ -142,13 +152,7 @@ export const calcularGanancias = async (userId: string, anio: number) => {
           cantidad: { $sum: 1 },
           // A y M: lo que no es IVA computable ni percepciones. B, C y otros: el total sin percepciones (el IVA es costo).
           gasto: {
-            $sum: {
-              $cond: [
-                { $in: ["$letra", ["A", "M"]] },
-                { $add: [signo("netoGravado"), signo("noGravado"), signo("exento"), { $cond: ["$notaCredito", { $multiply: [{ $ifNull: ["$otrosConceptos", 0] }, -1] }, { $ifNull: ["$otrosConceptos", 0] }] }] },
-                { $subtract: [signo("total"), signo("otrosTributos")] },
-              ],
-            },
+            $sum: GASTO_COMPRA,
           },
         },
       },

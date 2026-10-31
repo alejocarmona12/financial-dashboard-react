@@ -106,3 +106,5 @@
   .chevron { order: 2; }
   .attentionAmount { order: 3; flex-basis: 100%; padding-left: 42px; font-size: 13px; }
 }
+.sectionTitle { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 6px 0 -4px; font-size: 1rem; font-weight: 700; }
+.sectionTitle small { color: var(--text-2); font-size: 0.8125rem; font-weight: 400; }
