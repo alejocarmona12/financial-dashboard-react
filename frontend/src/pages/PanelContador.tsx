@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { AlertTriangle, CreditCard, FileSpreadsheet, FileUp, Landmark, Plus, ReceiptText, RefreshCw, Scale, ShoppingCart } from "lucide-react";
+import { AlertTriangle, CreditCard, FileSpreadsheet, FileUp, Landmark, Plus, Receipt, ReceiptText, RefreshCw, Scale, ShoppingCart } from "lucide-react";
 import { Button, Card, ErrorMessage, KpiCard, PageHeader, Skeleton, Table, cell } from "../components/ui";
 import styles from "../components/paneles/Paneles.module.css";
 import type { MesIva, PosicionIva, ResultadoGanancias } from "../types/Impuestos";
-import type { Compra } from "../types/Compra";
+import type { Compra, EstadoArca } from "../types/Compra";
 import type { FacturaPendiente } from "../types/Cobro";
 import { obtenerGanancias, obtenerPosicionIva } from "../services/ImpuestoService";
-import { listarCompras } from "../services/CompraService";
+import { listarCompras, obtenerEstadoArca } from "../services/CompraService";
 import { listarFacturasPendientes, listarRetenciones } from "../services/CobroService";
 import { getErrorMessage } from "../utils/errors";
 import { leerSesion } from "../utils/permisos";
@@ -26,6 +26,7 @@ interface Datos {
   compras: Compra[];
   facturas: FacturaPendiente[];
   retencionesAnio: number;
+  arca: EstadoArca | null;
 }
 
 // Pantalla de inicio del contador: lo fiscal en un solo lugar, separado del panel del dueño.
@@ -42,12 +43,13 @@ export default function PanelContador() {
       setLoading(true);
       setError("");
       // Todo es del año elegido arriba.
-      const [iva, ganancias, compras, facturas, retenciones] = await Promise.all([
+      const [iva, ganancias, compras, facturas, retenciones, arca] = await Promise.all([
         obtenerPosicionIva(anio),
         obtenerGanancias(anio),
         listarCompras({ desde: `${anio}-01-01`, hasta: `${anio}-12-31` }),
         listarFacturasPendientes(),
         listarRetenciones({ desde: `${anio}-01-01`, hasta: `${anio}-12-31` }),
+        obtenerEstadoArca().catch(() => null),
       ]);
       setDatos({
         iva,
@@ -56,6 +58,7 @@ export default function PanelContador() {
         compras: compras.compras,
         facturas: facturas.filter((f) => f.saldo > 0.009),
         retencionesAnio: retenciones.resumen.total,
+        arca,
       });
     } catch (e) {
       setError(getErrorMessage(e, "No se pudo cargar el panel."));
@@ -71,6 +74,8 @@ export default function PanelContador() {
   const sinClasificar = datos?.compras.filter((c) => c.otrosTributos - c.percepcionIva - c.percepcionIibb > 0.009).length ?? 0;
   const pendientes: Array<{ texto: string; accion: string; ir: string }> = [];
   if (datos) {
+    if (datos.arca?.vencida)
+      pendientes.push({ texto: datos.arca.diasDesdeImportacion === null ? "Todavía no se importó nada de ARCA." : `Hace ${datos.arca.diasDesdeImportacion} días que no se importa de ARCA: bajá «Mis Comprobantes» del año.`, accion: "Importar", ir: "/compras?importar=1" });
     if (sinClasificar) pendientes.push({ texto: `${sinClasificar} ${sinClasificar === 1 ? "compra tiene" : "compras tienen"} percepciones sin clasificar (IVA o IIBB).`, accion: "Clasificar", ir: "/compras" });
     for (const a of datos.iva.avisos) if (!a.includes("percepciones sin clasificar")) pendientes.push({ texto: a, accion: "Ver IVA", ir: "/impuestos" });
     for (const a of datos.ganancias.avisos) pendientes.push({ texto: a, accion: "Ver Ganancias", ir: "/impuestos?ver=ganancias" });
@@ -90,6 +95,7 @@ export default function PanelContador() {
 
       <section className={styles.acciones} aria-label="Accesos rápidos">
         <button type="button" className={styles.accion} onClick={() => navigate("/compras?importar=1")}><FileUp size={20} /><span>Importar de ARCA<small>Mis Comprobantes recibidos o emitidos</small></span></button>
+        <button type="button" className={styles.accion} onClick={() => navigate("/compras?ticket=1")}><Receipt size={20} /><span>Cargar ticket<small>Lo que no aparece en ARCA</small></span></button>
         <button type="button" className={styles.accion} onClick={() => navigate("/compras?nueva=1")}><Plus size={20} /><span>Registrar compra<small>Factura A, B o C</small></span></button>
         <button type="button" className={styles.accion} onClick={() => navigate("/cobros?nuevo=1")}><CreditCard size={20} /><span>Registrar cobro<small>Orden de pago y retenciones</small></span></button>
         <button type="button" className={styles.accion} onClick={() => navigate("/impuestos")}><Landmark size={20} /><span>IVA y Ganancias<small>Posición mensual y anual</small></span></button>

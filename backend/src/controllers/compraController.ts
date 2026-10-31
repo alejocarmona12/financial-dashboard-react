@@ -10,7 +10,7 @@ import { responderErrorGuardado } from "../utils/httpErrors";
 import { DatosInvalidosError, fecha, round2, validarIdParam } from "../utils/validation";
 import { leerXlsx } from "../utils/xlsx";
 import { asegurarProveedor, existeCompra, importesFiscales, validarClasificacion, validarCompraManual } from "../services/compraService";
-import { analizarArca, ejecutarArca } from "../services/importacionArcaService";
+import { analizarArca, ejecutarArca, estadoImportacionArca } from "../services/importacionArcaService";
 
 // /api/compras — compras (comprobantes recibidos), proveedores, ventas según ARCA e importación.
 // Son registros fiscales para IVA y Ganancias: no generan movimientos de dinero en Finanzas.
@@ -80,6 +80,15 @@ router.get("/anios", async (req: AuthRequest, res: Response) => {
     res.json([...todos].sort((a, b) => a - b));
   } catch (error) {
     responderErrorGuardado(res, error, "No se pudieron cargar los años.");
+  }
+});
+
+// Última importación de ARCA (para recordar la descarga mensual).
+router.get("/estado-arca", async (req: AuthRequest, res: Response) => {
+  try {
+    res.json(await estadoImportacionArca(req.userId!));
+  } catch (error) {
+    responderErrorGuardado(res, error, "No se pudo consultar la última importación.");
   }
 });
 
@@ -153,7 +162,14 @@ router.post("/importar-arca", subir.single("archivo"), async (req: AuthRequest, 
 router.post("/", async (req: AuthRequest, res: Response) => {
   try {
     const datos = await validarCompraManual(req.body ?? {}, req.userId!);
-    if (await existeCompra(req.userId!, datos)) throw new DatosInvalidosError("Ese comprobante ya está cargado (mismo proveedor, tipo, punto de venta y número).");
+    const permitirRepetido = datos.sinNumero && (req.body?.permitirRepetido === true || req.body?.permitirRepetido === "true");
+    if (!permitirRepetido && (await existeCompra(req.userId!, datos)))
+      return res.status(409).json({
+        codigo: datos.sinNumero ? "TICKET_REPETIDO" : "COMPROBANTE_REPETIDO",
+        message: datos.sinNumero
+          ? `Ya hay un ticket de ${datos.proveedorNombre} por el mismo total en esa fecha. Si es otro ticket igual, confirmalo.`
+          : "Ese comprobante ya está cargado (mismo proveedor, tipo, punto de venta y número).",
+      });
     const proveedorId = await asegurarProveedor(req.userId!, datos.proveedorCuit, datos.proveedorNombre);
     const compra = await Compra.create({ ...datos, userId: req.userId, proveedorId, origen: "manual" });
     res.status(201).json(compra);
@@ -174,7 +190,8 @@ router.put("/:id", async (req: AuthRequest, res: Response) => {
       if (!datos.maquinaId) compra.set("maquinaId", undefined);
     } else {
       const datos = await validarCompraManual(req.body ?? {}, req.userId!, actual);
-      if (await existeCompra(req.userId!, datos, String(compra._id))) throw new DatosInvalidosError("Ese comprobante ya está cargado.");
+      const permitirRepetido = datos.sinNumero && (req.body?.permitirRepetido === true || req.body?.permitirRepetido === "true");
+      if (!permitirRepetido && (await existeCompra(req.userId!, datos, String(compra._id)))) throw new DatosInvalidosError("Ese comprobante ya está cargado.");
       const proveedorId = await asegurarProveedor(req.userId!, datos.proveedorCuit, datos.proveedorNombre);
       compra.set({ ...datos, proveedorId });
       if (!datos.maquinaId) compra.set("maquinaId", undefined);

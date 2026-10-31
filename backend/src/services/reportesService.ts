@@ -112,7 +112,7 @@ export const libroContador = async (userId: string, anio: number, mes?: number) 
       const o = otrasAlicuotas(a);
       const sinClasificar = Math.round(((c.otrosTributos ?? 0) - (c.percepcionIva ?? 0) - (c.percepcionIibb ?? 0)) * 100) / 100;
       const computable = c.letra === "A" || c.letra === "M" ? c.totalIva : 0;
-      return [new Date(c.fecha), c.tipo, comprobante(c.puntoVenta, c.numero), c.proveedorCuit, c.proveedorNombre,
+      return [new Date(c.fecha), c.tipo, c.sinNumero ? "s/n" : comprobante(c.puntoVenta, c.numero), c.proveedorCuit, c.proveedorNombre,
         s * (a.neto21 ?? 0), s * (a.iva21 ?? 0), s * (a.neto105 ?? 0), s * (a.iva105 ?? 0), s * (a.neto27 ?? 0), s * (a.iva27 ?? 0), s * o.neto, s * o.iva,
         s * c.noGravado, s * c.exento, s * (c.otrosConceptos ?? 0), s * (c.percepcionIva ?? 0), s * (c.percepcionIibb ?? 0), s * sinClasificar, s * c.total, s * computable,
         c.destino, c.descripcion, c.cae, c.origen === "arca" ? "ARCA" : "Manual"];

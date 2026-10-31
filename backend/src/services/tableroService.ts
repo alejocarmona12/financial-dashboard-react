@@ -5,6 +5,7 @@ import { round2 } from "../utils/validation";
 import { mes as mesDe, posicionIva, signo, ventasMensuales } from "./ivaService";
 import { GASTO_COMPRA, calcularGanancias } from "./gananciasService";
 import { calcularRentabilidad } from "./rentabilidadService";
+import { estadoImportacionArca } from "./importacionArcaService";
 
 // Resumen fiscal y operativo para el Centro de Control del dueño (año y, opcionalmente, mes).
 // No calcula nada nuevo: junta lo que ya calculan IVA, Ganancias, Compras y Rentabilidad.
@@ -39,6 +40,7 @@ export const resumenFiscal = async (userId: string, anio: number, mes?: number) 
     calcularRentabilidad(userId, desde, hasta),
     BienDeUso.countDocuments({ userId: uid }),
   ]);
+  const importacion = await estadoImportacionArca(userId);
 
   const compras = new Map(comprasMes.map((c) => [c._id, c]));
   const mensual = Array.from({ length: 12 }, (_, i) => {
@@ -75,6 +77,14 @@ export const resumenFiscal = async (userId: string, anio: number, mes?: number) 
 
   // Pendientes de impuestos (se suman a "Requiere atención").
   const avisos: AvisoTablero[] = [];
+  if (importacion.vencida)
+    avisos.push({
+      id: "importar-arca",
+      titulo: importacion.diasDesdeImportacion === null ? "Todavía no se importó nada de ARCA" : `Hace ${importacion.diasDesdeImportacion} días que no se importa de ARCA`,
+      detalle: "Bajá «Mis Comprobantes» Recibidos y Emitidos del año e importalos: lo que ya está no se repite.",
+      ruta: "/compras?importar=1",
+      prioridad: "alta",
+    });
   if (sinClasificar) avisos.push({ id: "percepciones", titulo: `${sinClasificar} ${sinClasificar === 1 ? "compra con percepciones" : "compras con percepciones"} sin clasificar`, detalle: `Hay que indicar si son de IVA o de IIBB (${anio}); mientras tanto no se descuentan.`, ruta: "/compras", prioridad: "media" });
   const provisorios = iva.meses.filter((m) => m.fuenteDebito === "facturas").length;
   if (provisorios) avisos.push({ id: "provisorios", titulo: `Faltan ventas de ARCA en ${provisorios} ${provisorios === 1 ? "mes" : "meses"} de ${anio}`, detalle: "El IVA de esos meses se calcula con las facturas del sistema. Importá «Mis Comprobantes Emitidos».", ruta: "/compras?importar=1", prioridad: "media" });

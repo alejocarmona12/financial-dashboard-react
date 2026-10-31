@@ -56,6 +56,18 @@ const entero = (value: unknown, campo: string) => {
   return n;
 };
 
+/** Punto de venta y número. Un ticket sin número recibe un número interno único (se muestra "s/n"). */
+const numeracion = (d: Datos, tipoCodigo: number, actual?: Datos) => {
+  const vacio = (v: unknown) => v === undefined || v === null || v === "";
+  const pedirSinNumero = d.sinNumero === true || d.sinNumero === "true" || (vacio(d.numero) && TIPOS_SIN_NUMERO.includes(tipoCodigo));
+  if (pedirSinNumero) {
+    if (!TIPOS_SIN_NUMERO.includes(tipoCodigo)) throw new DatosInvalidosError("Número: solo los tickets y comprobantes informales pueden ir sin número.");
+    const yaSinNumero = actual?.sinNumero === true;
+    return { puntoVenta: 0, numero: yaSinNumero ? Number(actual!.numero) : Date.now(), sinNumero: true };
+  }
+  return { puntoVenta: entero(d.puntoVenta ?? 0, "Punto de venta"), numero: entero(d.numero, "Número"), sinNumero: false };
+};
+
 const montoOpcional = (value: unknown, campo: string) =>
   value === undefined || value === null || value === "" ? 0 : importe(value, campo, { mayorACero: false });
 
@@ -90,6 +102,9 @@ export const validarClasificacion = async (body: Datos, actual: Datos, userId: s
     enlaceCorreo: enlaceOpcional(d.enlaceCorreo, "Link al correo"),
   };
 };
+
+/** Tipos que pueden no tener número impreso (tickets y comprobantes informales). */
+export const TIPOS_SIN_NUMERO = [83, 0];
 
 /** Compra cargada a mano: valida que los importes cierren. No calcula impuestos: se cargan como figuran en la factura. */
 export const validarCompraManual = async (body: Datos, userId: string, actual?: Datos) => {
@@ -128,8 +143,7 @@ export const validarCompraManual = async (body: Datos, userId: string, actual?: 
     tipo: tipo.nombre,
     letra: tipo.letra,
     notaCredito: tipo.notaCredito,
-    puntoVenta: entero(d.puntoVenta, "Punto de venta"),
-    numero: entero(d.numero, "Número"),
+    ...numeracion(d, tipo.codigo, actual),
     cae: textoOpcional(d.cae, "El CAE", { max: 20 }),
     proveedorCuit,
     proveedorNombre,
@@ -159,8 +173,11 @@ export const asegurarProveedor = async (userId: string, cuit: string, razonSocia
 
 /** Duplicado: mismo emisor, tipo, punto de venta y número. */
 // Sin CUIT se compara también el nombre del proveedor.
-export const existeCompra = (userId: string, c: { proveedorCuit: string; proveedorNombre: string; tipoCodigo: number; puntoVenta: number; numero: number }, excluirId?: string) =>
-  Compra.exists({
+// Un ticket sin número se considera repetido si coincide comercio, fecha y total.
+export const existeCompra = (userId: string, c: { proveedorCuit: string; proveedorNombre: string; tipoCodigo: number; puntoVenta: number; numero: number; sinNumero?: boolean; fecha?: Date; total?: number }, excluirId?: string) =>
+  c.sinNumero
+    ? Compra.exists({ userId, sinNumero: true, proveedorNombre: c.proveedorNombre, fecha: c.fecha, total: c.total, ...(excluirId ? { _id: { $ne: excluirId } } : {}) })
+    : Compra.exists({
     userId, proveedorCuit: c.proveedorCuit, tipoCodigo: c.tipoCodigo, puntoVenta: c.puntoVenta, numero: c.numero,
     ...(c.proveedorCuit ? {} : { proveedorNombre: c.proveedorNombre }),
     ...(excluirId ? { _id: { $ne: excluirId } } : {}),

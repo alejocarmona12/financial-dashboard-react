@@ -4,12 +4,13 @@ import { FileUp, Pencil, Plus, Receipt, RefreshCw, Scale, ShoppingCart, Trash2, 
 import { Button, Card, EmptyState, EnlaceCorreo, ErrorMessage, KpiCard, PageHeader, SearchInput, Skeleton, Table, Tabs, cell, useFeedback } from "../components/ui";
 import ModalCompra from "../components/compras/ModalCompra";
 import ModalImportarArca from "../components/compras/ModalImportarArca";
+import ModalTicket from "../components/compras/ModalTicket";
 import SelectorAnio from "../components/compartidos/SelectorAnio";
 import { useAnioTrabajo } from "../utils/anioTrabajo";
 import styles from "../components/compras/Compras.module.css";
-import { DESTINOS_COMPRA, discriminaIva, type Compra, type ComprobanteEmitido, type Proveedor, type TotalesCompras, type TotalesEmitidos } from "../types/Compra";
+import { DESTINOS_COMPRA, discriminaIva, type Compra, type ComprobanteEmitido, type EstadoArca, type Proveedor, type TotalesCompras, type TotalesEmitidos } from "../types/Compra";
 import type { Maquina } from "../types/Configuracion";
-import { eliminarCompra, eliminarEmitido, listarCompras, listarEmitidos, listarProveedores } from "../services/CompraService";
+import { eliminarCompra, eliminarEmitido, listarCompras, listarEmitidos, listarProveedores, obtenerEstadoArca } from "../services/CompraService";
 import { listarCatalogo } from "../services/ConfiguracionService";
 import { getErrorMessage } from "../utils/errors";
 import { puedeEditar } from "../utils/permisos";
@@ -39,12 +40,15 @@ export default function Compras() {
   const [error, setError] = useState("");
   const [modal, setModal] = useState<{ open: boolean; item: Compra | null }>({ open: false, item: null });
   const [importar, setImportar] = useState(false);
+  const [ticket, setTicket] = useState(false);
+  const [estadoArca, setEstadoArca] = useState<EstadoArca | null>(null);
   const [params, setParams] = useSearchParams();
 
-  // Enlaces directos desde el panel del contador: ?importar=1 y ?nueva=1.
+  // Enlaces directos desde el panel del contador: ?importar=1, ?nueva=1 y ?ticket=1.
   useEffect(() => {
-    if (!editar || (!params.get("importar") && !params.get("nueva"))) return;
+    if (!editar || (!params.get("importar") && !params.get("nueva") && !params.get("ticket"))) return;
     if (params.get("importar")) setImportar(true);
+    else if (params.get("ticket")) setTicket(true);
     else setModal({ open: true, item: null });
     setParams({}, { replace: true });
   }, [params, setParams, editar]);
@@ -59,6 +63,7 @@ export default function Compras() {
       const periodo = mes
         ? { desde: `${anio}-${String(mes).padStart(2, "0")}-01`, hasta: `${anio}-${String(mes).padStart(2, "0")}-${ultimoDia}` }
         : { desde: `${anio}-01-01`, hasta: `${anio}-12-31` };
+      obtenerEstadoArca().then(setEstadoArca).catch(() => setEstadoArca(null));
       const [c, e, p] = await Promise.all([
         listarCompras({ ...periodo, letra: filtros.letra, destino: filtros.destino }),
         listarEmitidos(periodo),
@@ -130,8 +135,17 @@ export default function Compras() {
       {editar && (
         <div className={styles.acciones}>
           <Button variant="secondary" icon={<FileUp size={18} />} onClick={() => setImportar(true)}>Importar de ARCA</Button>
+          <Button variant="secondary" icon={<Receipt size={18} />} onClick={() => setTicket(true)}>Cargar ticket</Button>
           <Button icon={<Plus size={18} />} onClick={() => setModal({ open: true, item: null })}>Registrar compra</Button>
         </div>
+      )}
+      {estadoArca && (
+        <p className={`${styles.estadoArca} ${estadoArca.vencida ? styles.estadoArcaVencido : ""}`}>
+          {estadoArca.ultimaImportacion
+            ? `Última importación de ARCA: ${estadoArca.diasDesdeImportacion === 0 ? "hoy" : estadoArca.diasDesdeImportacion === 1 ? "ayer" : `hace ${estadoArca.diasDesdeImportacion} días`}${estadoArca.comprasHasta ? ` · compras hasta el ${formatDate(estadoArca.comprasHasta)}` : ""}${estadoArca.ventasHasta ? ` · ventas hasta el ${formatDate(estadoArca.ventasHasta)}` : ""}.`
+            : "Todavía no se importó nada de ARCA."}
+          {estadoArca.vencida && " Conviene bajar «Mis Comprobantes» e importarlos."}
+        </p>
       )}
 
       {totales && totalesVentas && (
@@ -217,7 +231,7 @@ export default function Compras() {
                     <td data-label="Comprobante">
                       <div className={cell.stack}>
                         <span>{c.tipo} {c.origen === "arca" && <span className={styles.etiqueta} title="Importado de ARCA">ARCA</span>}</span>
-                        <small className={styles.mono}>{numeroComprobante(c.puntoVenta, c.numero)}</small>
+                        <small className={styles.mono}>{c.sinNumero ? "s/n" : numeroComprobante(c.puntoVenta, c.numero)}</small>
                       </div>
                     </td>
                     <td data-label="Proveedor">
@@ -313,6 +327,13 @@ export default function Compras() {
         proveedores={proveedores}
         onClose={() => setModal({ open: false, item: null })}
         onSaved={() => { setModal({ open: false, item: null }); void cargar(); }}
+      />
+      <ModalTicket
+        open={ticket}
+        maquinas={maquinas}
+        proveedores={proveedores}
+        onClose={() => setTicket(false)}
+        onSaved={() => { setTicket(false); void cargar(); }}
       />
       <ModalImportarArca
         open={importar}

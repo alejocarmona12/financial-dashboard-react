@@ -63,6 +63,8 @@ export interface Compra extends ComprobanteBase {
   maquinaId?: string;
   descripcion: string;
   origen: "manual" | "arca";
+  /** Ticket sin número impreso (se muestra "s/n"). */
+  sinNumero?: boolean;
   enlaceCorreo: string;
   observaciones: string;
   creadoPorNombre?: string;
@@ -172,4 +174,13 @@ export interface PlanArca {
     otrosTributosNuevo: number;
     totalNuevo: number;
   };
+}
+
+export interface EstadoArca {
+  ultimaImportacion: string | null;
+  diasDesdeImportacion: number | null;
+  comprasHasta: string | null;
+  ventasHasta: string | null;
+  vencida: boolean;
+  diasAviso: number;
 }

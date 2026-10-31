@@ -60,6 +60,8 @@ const compraSchema = new Schema(
     notaCredito: { type: Boolean, default: false },
     puntoVenta: { type: Number, required: true, min: 0 },
     numero: { type: Number, required: true, min: 0 },
+    // Ticket sin número impreso: se guarda con un número interno único y se muestra "s/n".
+    sinNumero: { type: Boolean, default: false },
     cae: { type: String, default: "", trim: true },
     proveedorId: { type: Schema.Types.ObjectId, ref: "Proveedor", index: true },
     proveedorCuit: { type: String, default: "", trim: true },

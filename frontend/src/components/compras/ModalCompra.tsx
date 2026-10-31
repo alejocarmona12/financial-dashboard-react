@@ -35,7 +35,7 @@ const vacio = (): CompraInput => ({
 const montoForm = (n: number | undefined): Monto => (n ? n : "");
 
 const desde = (c: Compra): CompraInput => ({
-  fecha: c.fecha.slice(0, 10), tipoCodigo: c.tipoCodigo, puntoVenta: c.puntoVenta, numero: c.numero, cae: c.cae ?? "",
+  fecha: c.fecha.slice(0, 10), tipoCodigo: c.tipoCodigo, puntoVenta: c.sinNumero ? "" : c.puntoVenta, numero: c.sinNumero ? "" : c.numero, cae: c.cae ?? "",
   proveedorCuit: c.proveedorCuit ?? "", proveedorNombre: c.proveedorNombre,
   alicuotas: Object.fromEntries(CAMPOS_ALICUOTA.map((k) => [k, montoForm(c.alicuotas?.[k])])) as CompraInput["alicuotas"],
   noGravado: montoForm(c.noGravado), exento: montoForm(c.exento), otrosTributos: montoForm(c.otrosTributos),
@@ -103,8 +103,10 @@ export default function ModalCompra({ open, compra, maquinas, proveedores, onClo
     if (!deArca) {
       if (!form.fecha) nuevos.fecha = "Fecha: completá este dato.";
       if (form.tipoCodigo === "") nuevos.tipoCodigo = "Tipo: elegí una opción.";
-      if (form.puntoVenta === "") nuevos.puntoVenta = "Punto de venta: completá este dato.";
-      if (form.numero === "") nuevos.numero = "Número: completá este dato.";
+      // Los tickets y comprobantes informales pueden ir sin número.
+      const puedeSinNumero = form.tipoCodigo === 83 || form.tipoCodigo === 0;
+      if (form.puntoVenta === "" && !puedeSinNumero) nuevos.puntoVenta = "Punto de venta: completá este dato.";
+      if (form.numero === "" && !puedeSinNumero) nuevos.numero = "Número: completá este dato.";
       if (!form.proveedorNombre.trim()) nuevos.proveedorNombre = "Proveedor: completá este dato.";
       if (form.total === "" || n(form.total) <= 0) nuevos.total = "Total: ingresá el total del comprobante.";
       else if (!cierra) nuevos.total = `Los importes suman ${formatMoney(suma, 2)}: revisá neto, IVA y total.`;

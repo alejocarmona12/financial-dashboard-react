@@ -354,3 +354,28 @@ export const ejecutarArca = async (plan: PlanArca, userId: string) => {
   const creados = await Compra.insertMany(docs, { ordered: true });
   return { creados: creados.length, proveedoresCreados: proveedores.length };
 };
+
+/** Cuándo se importó por última vez de ARCA y hasta qué fecha llegan los comprobantes. */
+export const DIAS_AVISO_IMPORTACION = 30;
+export const estadoImportacionArca = async (userId: string) => {
+  const uid = new Types.ObjectId(userId);
+  const [compra, emitido] = await Promise.all([
+    Compra.findOne({ userId: uid, origen: "arca" }).sort({ createdAt: -1 }).select("createdAt").lean<{ createdAt?: Date }>(),
+    ComprobanteEmitido.findOne({ userId: uid }).sort({ createdAt: -1 }).select("createdAt").lean<{ createdAt?: Date }>(),
+  ]);
+  const [ultimaCompra, ultimaVenta] = await Promise.all([
+    Compra.findOne({ userId: uid, origen: "arca" }).sort({ fecha: -1 }).select("fecha").lean<{ fecha?: Date }>(),
+    ComprobanteEmitido.findOne({ userId: uid }).sort({ fecha: -1 }).select("fecha").lean<{ fecha?: Date }>(),
+  ]);
+  const fechas = [compra?.createdAt, emitido?.createdAt].filter(Boolean).map((d) => new Date(d as Date).getTime());
+  const ultimaImportacion = fechas.length ? new Date(Math.max(...fechas)) : null;
+  const dias = ultimaImportacion ? Math.floor((Date.now() - ultimaImportacion.getTime()) / 86400000) : null;
+  return {
+    ultimaImportacion,
+    diasDesdeImportacion: dias,
+    comprasHasta: ultimaCompra?.fecha ?? null,
+    ventasHasta: ultimaVenta?.fecha ?? null,
+    vencida: dias === null || dias > DIAS_AVISO_IMPORTACION,
+    diasAviso: DIAS_AVISO_IMPORTACION,
+  };
+};

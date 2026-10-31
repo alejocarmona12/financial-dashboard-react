@@ -27,3 +27,16 @@
 .tablaPlan { max-height: 380px; overflow: auto; border: 1px solid var(--border); border-radius: 10px; }
 @media (max-width: 640px) { .page { padding: 20px 16px 36px; } .alicuotaFila { grid-template-columns: 1fr; } }
 .acciones { display: flex; flex-wrap: wrap; gap: 10px; }
+.subida { position: relative; display: flex; align-items: center; gap: 12px; padding: 16px; border: 1.5px dashed var(--border-control, var(--border)); border-radius: 12px; cursor: pointer; }
+.subida:hover, .subida:focus-within { border-color: var(--brand); }
+.subida svg { flex: none; color: var(--brand); }
+.subida small { display: block; color: var(--text-2); font-size: 0.8125rem; }
+.subida input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.archivos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.archivos li { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; }
+.archivoActivo { border-color: var(--brand) !important; box-shadow: 0 0 0 2px var(--brand-soft, #e3ead5); }
+.archivoBoton { all: unset; flex: 1; display: flex; flex-direction: column; gap: 2px; cursor: pointer; min-width: 0; }
+.archivoBoton small { color: var(--text-2); font-size: 0.8125rem; }
+.archivoBoton:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 6px; }
+.estadoArca { margin: 0; color: var(--text-2); font-size: 0.8125rem; }
+.estadoArcaVencido { color: var(--warning-strong, #8a5a00); font-weight: 600; }
