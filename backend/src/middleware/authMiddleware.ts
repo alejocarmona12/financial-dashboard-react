@@ -2,10 +2,16 @@ import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 import User, { type Rol } from "../Models/User";
 import { contexto } from "../utils/contexto";
+import generateToken from "../utils/generateToken";
 
 interface JwtPayload {
   id: string;
+  iat?: number;
 }
+
+/** Cada cuánto se entrega un token nuevo a quien está usando el sistema (sesión deslizante). */
+const RENOVAR_CADA_MS = 12 * 60 * 60 * 1000;
+export const CABECERA_TOKEN_NUEVO = "X-Nuevo-Token";
 
 export interface AuthRequest extends Request {
   /**
@@ -68,6 +74,8 @@ export const protect = async (req: AuthRequest, res: Response, next: NextFunctio
     if (usuario.debeCambiarPassword && !PERMITIDAS_CON_TEMPORAL.includes(req.originalUrl.split("?")[0])) {
       return res.status(403).json({ message: "Tenés que cambiar la contraseña temporal antes de seguir.", codigo: "CAMBIAR_PASSWORD" });
     }
+    // Sesión deslizante: si el token tiene más de 12 h, se manda uno nuevo en la respuesta.
+    if (decoded.iat && Date.now() - decoded.iat * 1000 > RENOVAR_CADA_MS) res.setHeader(CABECERA_TOKEN_NUEVO, generateToken(usuario.id));
     req.authUserId = usuario.id;
     req.userId = usuario.empresaId;
     req.rol = usuario.rol;

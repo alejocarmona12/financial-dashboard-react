@@ -36,6 +36,7 @@ app.use(
     origin: "*", // Permite el acceso libre desde tu dominio de Netlify
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
+    exposedHeaders: ["X-Nuevo-Token", "Content-Disposition"],
     credentials: true,
   })
 );
@@ -45,6 +46,8 @@ app.use((req, res, next) => {
   res.header("Access-Control-Allow-Origin", "*");
   res.header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
   res.header("Access-Control-Allow-Headers", "Content-Type, Authorization");
+  // El navegador solo deja leer estas cabeceras si se exponen (token renovado y nombre del Excel).
+  res.header("Access-Control-Expose-Headers", "X-Nuevo-Token, Content-Disposition");
   
   // Si la petición es un chequeo previo (OPTIONS), respondemos directo con un estado 200 sin pasar por el enrutador
   if (req.method === "OPTIONS") {

@@ -1,5 +1,5 @@
 import axios from "axios";
-import { clearSession, leerToken } from "../utils/session";
+import { clearSession, leerToken, renovarToken } from "../utils/session";
 
 // Detecta automáticamente si estás en Netlify o en tu computadora
 export const API_URL = import.meta.env.PROD
@@ -24,7 +24,12 @@ api.interceptors.request.use((config) => {
 // Si el token venció o es inválido, se cierra la sesión y se vuelve al login
 // en lugar de dejar la aplicación con pantallas vacías.
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    // Sesión deslizante: el servidor manda un token nuevo cada tanto mientras se usa el sistema.
+    const nuevo = response.headers?.["x-nuevo-token"];
+    if (typeof nuevo === "string" && nuevo) renovarToken(nuevo);
+    return response;
+  },
   (error) => {
     const status = error?.response?.status;
     const url: string = error?.config?.url ?? "";

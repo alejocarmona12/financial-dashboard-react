@@ -70,6 +70,17 @@ export const guardarDatosSesion = (token: string | null, datos: DatosSesion) => 
   }
 };
 
+/**
+ * Reemplaza el token de esta pestaña por uno renovado (la sesión se extiende sola mientras se usa).
+ * Si era también la "última sesión", se actualiza ahí para que las pestañas nuevas la tomen.
+ */
+export const renovarToken = (nuevo: string) => {
+  const anterior = leerToken();
+  if (!anterior || !nuevo || anterior === nuevo) return;
+  escribir(sessionStorage, CLAVE_TOKEN, nuevo);
+  if (leer(localStorage, CLAVE_TOKEN) === anterior) escribir(localStorage, CLAVE_TOKEN, nuevo);
+};
+
 /** Lee el vencimiento del token (JWT) sin validarlo: la validación real la hace el servidor. */
 const tokenExpiration = (token: string): number | null => {
   try {
