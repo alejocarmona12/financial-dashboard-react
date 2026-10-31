@@ -30,3 +30,6 @@ const enviarArca = (archivo: File, confirmar: boolean) => {
 export const analizarArca = async (archivo: File) => (await enviarArca(archivo, false)).data.plan;
 /** Vuelve a analizar en el servidor y guarda solo lo nuevo. */
 export const importarArca = async (archivo: File) => (await enviarArca(archivo, true)).data;
+
+/** Años con comprobantes cargados, más el año en curso. */
+export const listarAnios = async () => (await api.get<number[]>("/compras/anios")).data;

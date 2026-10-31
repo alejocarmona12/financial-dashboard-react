@@ -11,6 +11,8 @@ import { listarCompras } from "../services/CompraService";
 import { listarFacturasPendientes, listarRetenciones } from "../services/CobroService";
 import { getErrorMessage } from "../utils/errors";
 import { leerSesion } from "../utils/permisos";
+import SelectorAnio from "../components/compartidos/SelectorAnio";
+import { useAnioTrabajo } from "../utils/anioTrabajo";
 import { formatDate, formatMoney } from "../utils/format";
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
@@ -30,6 +32,7 @@ interface Datos {
 export default function PanelContador() {
   const navigate = useNavigate();
   const nombre = leerSesion().name?.split(" ")[0] ?? "";
+  const [anio, setAnio] = useAnioTrabajo();
   const [datos, setDatos] = useState<Datos | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -38,15 +41,13 @@ export default function PanelContador() {
     try {
       setLoading(true);
       setError("");
-      const anio = new Date().getFullYear();
-      let iva = await obtenerPosicionIva(anio);
-      // A principio de año puede no haber datos todavía: se muestra el año anterior.
-      if (!iva.meses.some(conDatos)) iva = await obtenerPosicionIva(anio - 1);
-      const [ganancias, compras, facturas, retenciones] = await Promise.all([
-        obtenerGanancias(iva.anio),
-        listarCompras({}),
+      // Todo es del año elegido arriba.
+      const [iva, ganancias, compras, facturas, retenciones] = await Promise.all([
+        obtenerPosicionIva(anio),
+        obtenerGanancias(anio),
+        listarCompras({ desde: `${anio}-01-01`, hasta: `${anio}-12-31` }),
         listarFacturasPendientes(),
-        listarRetenciones({ desde: `${iva.anio}-01-01`, hasta: `${iva.anio}-12-31` }),
+        listarRetenciones({ desde: `${anio}-01-01`, hasta: `${anio}-12-31` }),
       ]);
       setDatos({
         iva,
@@ -61,7 +62,7 @@ export default function PanelContador() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [anio]);
 
   useEffect(() => {
     void cargar();
@@ -85,6 +86,8 @@ export default function PanelContador() {
         description="Compras, IVA, Ganancias, facturas y retenciones de Ledesma · Poda y Servicios."
       />
 
+      <SelectorAnio anio={anio} onChange={setAnio} ayuda={`Todo el panel muestra ${anio}`} />
+
       <section className={styles.acciones} aria-label="Accesos rápidos">
         <button type="button" className={styles.accion} onClick={() => navigate("/compras?importar=1")}><FileUp size={20} /><span>Importar de ARCA<small>Mis Comprobantes recibidos o emitidos</small></span></button>
         <button type="button" className={styles.accion} onClick={() => navigate("/compras?nueva=1")}><Plus size={20} /><span>Registrar compra<small>Factura A, B o C</small></span></button>
@@ -103,9 +106,9 @@ export default function PanelContador() {
         <>
           <section className={styles.kpis} aria-label="Resumen fiscal">
             <KpiCard
-              label={mes ? `IVA · ${nombreMes(mes.periodo)}` : "IVA"}
+              label={mes ? `IVA · ${nombreMes(mes.periodo)}` : `IVA ${anio}`}
               value={!mes ? "Sin datos" : mes.aPagar > 0 ? formatMoney(mes.aPagar) : formatMoney(mes.saldoTecnicoSiguiente + mes.saldoLibreSiguiente)}
-              detail={!mes ? "Importá los comprobantes de ARCA" : mes.aPagar > 0 ? "Saldo a pagar estimado" : "Saldo a favor"}
+              detail={!mes ? `Importá los comprobantes de ${anio} de ARCA` : mes.aPagar > 0 ? "Saldo a pagar estimado" : "Saldo a favor"}
               tone={!mes ? "neutral" : mes.aPagar > 0 ? "negative" : "positive"}
               icon={<Landmark size={16} />}
               to="/impuestos"
@@ -138,9 +141,9 @@ export default function PanelContador() {
               )}
             </Card>
 
-            <Card flush title="Últimas compras cargadas" actions={<Button variant="ghost" size="sm" onClick={() => navigate("/compras")}>Ver todas</Button>}>
+            <Card flush title={`Últimas compras de ${anio}`} actions={<Button variant="ghost" size="sm" onClick={() => navigate("/compras")}>Ver todas</Button>}>
               {datos.compras.length === 0 ? (
-                <div className={styles.padded}><p className={styles.ok}>Todavía no hay compras. Importá «Mis Comprobantes Recibidos» de ARCA.</p></div>
+                <div className={styles.padded}><p className={styles.ok}>No hay compras de {anio}. Importá «Mis Comprobantes Recibidos» de ARCA.</p></div>
               ) : (
                 <Table caption="Últimas compras" minWidth={480} columns={[{ label: "Fecha" }, { label: "Proveedor" }, { label: "Total", align: "right" }]}>
                   {datos.compras.slice(0, 6).map((c) => (

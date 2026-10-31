@@ -50,6 +50,10 @@ export interface PlanArca {
   cuitArchivo: string;
   advertencias: string[];
   filas: FilaArca[];
+  /** Años de los comprobantes del archivo (para pasar a ese año después de importar). */
+  anios: number[];
+  desde: string;
+  hasta: string;
   resumen: {
     total: number;
     nuevos: number;
@@ -271,8 +275,12 @@ export const analizarArca = async (hojas: Hojas, userId: string): Promise<PlanAr
   }
   const signo = (f: FilaArca) => (f.notaCredito ? -1 : 1);
   const sumar = (fn: (f: FilaArca) => number) => round2(nuevos.reduce((s, f) => s + signo(f) * fn(f), 0));
+  const fechas = plan.map((f) => f.fecha).filter(Boolean).sort();
   return {
     tipoArchivo,
+    anios: [...new Set(fechas.map((f) => Number(f.slice(0, 4))))],
+    desde: fechas[0] ?? "",
+    hasta: fechas[fechas.length - 1] ?? "",
     cuitArchivo: formatoCuit(cuitArchivo),
     advertencias,
     filas: plan,

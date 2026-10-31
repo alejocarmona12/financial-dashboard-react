@@ -9,7 +9,7 @@ import styles from "./Compras.module.css";
 interface Props {
   open: boolean;
   onClose: () => void;
-  onImported: (tipo: PlanArca["tipoArchivo"]) => void;
+  onImported: (tipo: PlanArca["tipoArchivo"], anios: number[]) => void;
 }
 
 type Vista = "nuevo" | "existe" | "error";
@@ -62,7 +62,7 @@ export default function ModalImportarArca({ open, onClose, onImported }: Props) 
         title: `${creados} ${creados === 1 ? "comprobante importado" : "comprobantes importados"}`,
         message: resultado?.proveedoresCreados ? `Se agregaron ${resultado.proveedoresCreados} proveedores.` : undefined,
       });
-      onImported(plan.tipoArchivo);
+      onImported(plan.tipoArchivo, plan.anios ?? []);
     } catch (e) {
       setError(getErrorMessage(e, "No se pudo importar. No se guardó nada."));
     } finally {
@@ -106,6 +106,7 @@ export default function ModalImportarArca({ open, onClose, onImported }: Props) 
             <div className={styles.planCabecera}>
               <strong>{recibidos ? "Comprobantes recibidos (compras)" : "Comprobantes emitidos (ventas)"}</strong>
               {plan.cuitArchivo && <span>CUIT {plan.cuitArchivo}</span>}
+              {plan.desde && <span>{plan.anios.length === 1 ? `Año ${plan.anios[0]}` : `Años ${plan.anios.join(", ")}`} · del {formatDate(plan.desde)} al {formatDate(plan.hasta)}</span>}
             </div>
             {plan.advertencias.map((a) => <p key={a} className={styles.aviso}>{a}</p>)}
             <dl className={styles.resumen}>

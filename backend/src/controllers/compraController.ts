@@ -3,6 +3,7 @@ import multer from "multer";
 import { Types } from "mongoose";
 import Compra from "../Models/Compra";
 import ComprobanteEmitido from "../Models/ComprobanteEmitido";
+import Factura from "../Models/Factura";
 import Proveedor from "../Models/Proveedor";
 import { protect, AuthRequest } from "../middleware/authMiddleware";
 import { responderErrorGuardado } from "../utils/httpErrors";
@@ -65,6 +66,20 @@ router.get("/", async (req: AuthRequest, res: Response) => {
     res.json({ compras, totales: totalizar(compras) });
   } catch (error) {
     responderErrorGuardado(res, error, "No se pudieron cargar las compras.");
+  }
+});
+
+// Años con comprobantes (compras, ventas de ARCA o facturas), más el año en curso: para separar por año.
+router.get("/anios", async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = new Types.ObjectId(req.userId);
+    const anios = async (modelo: { aggregate: typeof Compra.aggregate }) =>
+      (await modelo.aggregate<{ _id: number }>([{ $match: { userId } }, { $group: { _id: { $year: "$fecha" } } }])).map((a) => a._id);
+    const todos = new Set<number>([new Date().getFullYear()]);
+    for (const lista of await Promise.all([anios(Compra), anios(ComprobanteEmitido as never), anios(Factura as never)])) lista.forEach((a) => a && todos.add(a));
+    res.json([...todos].sort((a, b) => a - b));
+  } catch (error) {
+    responderErrorGuardado(res, error, "No se pudieron cargar los años.");
   }
 });
 

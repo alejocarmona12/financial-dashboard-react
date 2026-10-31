@@ -4,6 +4,8 @@ import { FileUp, Pencil, Plus, Receipt, RefreshCw, Scale, ShoppingCart, Trash2, 
 import { Button, Card, EmptyState, EnlaceCorreo, ErrorMessage, KpiCard, PageHeader, SearchInput, Skeleton, Table, Tabs, cell, useFeedback } from "../components/ui";
 import ModalCompra from "../components/compras/ModalCompra";
 import ModalImportarArca from "../components/compras/ModalImportarArca";
+import SelectorAnio from "../components/compartidos/SelectorAnio";
+import { useAnioTrabajo } from "../utils/anioTrabajo";
 import styles from "../components/compras/Compras.module.css";
 import { DESTINOS_COMPRA, discriminaIva, type Compra, type ComprobanteEmitido, type Proveedor, type TotalesCompras, type TotalesEmitidos } from "../types/Compra";
 import type { Maquina } from "../types/Configuracion";
@@ -15,6 +17,7 @@ import { formatDate, formatMoney } from "../utils/format";
 
 type Seccion = "compras" | "proveedores" | "ventas";
 
+const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 const numeroComprobante = (pv: number, numero: number) => `${String(pv).padStart(5, "0")}-${String(numero).padStart(8, "0")}`;
 const conSigno = (c: { notaCredito: boolean }, n: number) => (c.notaCredito ? -n : n);
 
@@ -22,7 +25,9 @@ export default function Compras() {
   const editar = puedeEditar("compras");
   const { notify, confirm } = useFeedback();
   const [seccion, setSeccion] = useState<Seccion>("compras");
-  const [filtros, setFiltros] = useState({ desde: "", hasta: "", letra: "", destino: "" });
+  const [anio, setAnio] = useAnioTrabajo();
+  const [filtros, setFiltros] = useState({ mes: "", letra: "", destino: "" });
+  const [recargarAnios, setRecargarAnios] = useState(0);
   const [busqueda, setBusqueda] = useState("");
   const [compras, setCompras] = useState<Compra[]>([]);
   const [totales, setTotales] = useState<TotalesCompras | null>(null);
@@ -48,7 +53,12 @@ export default function Compras() {
     try {
       setLoading(true);
       setError("");
-      const periodo = { desde: filtros.desde, hasta: filtros.hasta };
+      // Todo se separa por año; dentro del año se puede elegir un mes.
+      const mes = filtros.mes ? Number(filtros.mes) : 0;
+      const ultimoDia = mes ? new Date(Date.UTC(anio, mes, 0)).getUTCDate() : 31;
+      const periodo = mes
+        ? { desde: `${anio}-${String(mes).padStart(2, "0")}-01`, hasta: `${anio}-${String(mes).padStart(2, "0")}-${ultimoDia}` }
+        : { desde: `${anio}-01-01`, hasta: `${anio}-12-31` };
       const [c, e, p] = await Promise.all([
         listarCompras({ ...periodo, letra: filtros.letra, destino: filtros.destino }),
         listarEmitidos(periodo),
@@ -64,7 +74,7 @@ export default function Compras() {
     } finally {
       setLoading(false);
     }
-  }, [filtros]);
+  }, [filtros, anio]);
 
   useEffect(() => {
     void cargar();
@@ -78,7 +88,7 @@ export default function Compras() {
   const comprasVisibles = texto ? compras.filter((c) => `${c.proveedorNombre} ${c.proveedorCuit} ${c.descripcion} ${c.numero}`.toLowerCase().includes(texto)) : compras;
   const emitidosVisibles = texto ? emitidos.filter((c) => `${c.clienteNombre} ${c.clienteCuit} ${c.numero}`.toLowerCase().includes(texto)) : emitidos;
   const proveedoresVisibles = texto ? proveedores.filter((p) => `${p.razonSocial} ${p.cuit}`.toLowerCase().includes(texto)) : proveedores;
-  const hayFiltros = Boolean(filtros.desde || filtros.hasta || filtros.letra || filtros.destino);
+  const hayFiltros = Boolean(filtros.mes || filtros.letra || filtros.destino);
 
   const borrarCompra = async (c: Compra) => {
     const ok = await confirm({ title: "¿Eliminar esta compra?", message: `${c.tipo} ${numeroComprobante(c.puntoVenta, c.numero)} de ${c.proveedorNombre} · ${formatMoney(c.total, 2)}.`, confirmLabel: "Eliminar", tone: "danger" });
@@ -113,20 +123,23 @@ export default function Compras() {
         breadcrumbs={[{ label: "Finanzas" }, { label: "Compras e IVA" }]}
         title="Compras e IVA"
         description="Facturas de compra (A, B y C) y comprobantes de ARCA. Son el registro fiscal para IVA y Ganancias: no mueven dinero en Finanzas."
-        actions={editar ? (
-          <>
-            <Button variant="secondary" icon={<FileUp size={18} />} onClick={() => setImportar(true)}>Importar de ARCA</Button>
-            <Button icon={<Plus size={18} />} onClick={() => setModal({ open: true, item: null })}>Registrar compra</Button>
-          </>
-        ) : undefined}
       />
+
+      <SelectorAnio anio={anio} onChange={(a) => { setAnio(a); setFiltros((f) => ({ ...f, mes: "" })); }} recargar={recargarAnios} ayuda={`Compras, ventas e IVA de ${anio}`} />
+
+      {editar && (
+        <div className={styles.acciones}>
+          <Button variant="secondary" icon={<FileUp size={18} />} onClick={() => setImportar(true)}>Importar de ARCA</Button>
+          <Button icon={<Plus size={18} />} onClick={() => setModal({ open: true, item: null })}>Registrar compra</Button>
+        </div>
+      )}
 
       {totales && totalesVentas && (
         <section className={styles.kpis} aria-label="Resumen del período">
           <KpiCard label="IVA débito (ventas)" value={formatMoney(totalesVentas.debitoFiscal)} detail={`${totalesVentas.cantidad} comprobantes emitidos`} tone="warning" icon={<Receipt size={16} />} />
           <KpiCard label="IVA crédito (compras)" value={formatMoney(totales.creditoFiscal)} detail={sinCredito ? `${sinCredito} comprobantes B/C sin crédito` : `${totales.cantidad} compras`} tone="positive" icon={<ShoppingCart size={16} />} />
           <KpiCard label="Percepciones" value={formatMoney(totales.otrosTributos)} detail={sinClasificar > 0.009 ? `${formatMoney(sinClasificar)} sin clasificar (IVA o IIBB)` : `IVA ${formatMoney(totales.percepcionIva)} · IIBB ${formatMoney(totales.percepcionIibb)}`} tone={sinClasificar > 0.009 ? "warning" : "info"} icon={<Scale size={16} />} />
-          <KpiCard label="Diferencia débito − crédito" value={formatMoney(totalesVentas.debitoFiscal - totales.creditoFiscal)} detail="Orientativo: falta restar retenciones y percepciones (próxima etapa)" tone="neutral" icon={<Scale size={16} />} />
+          <KpiCard label="Diferencia débito − crédito" value={formatMoney(totalesVentas.debitoFiscal - totales.creditoFiscal)} detail="Orientativo: el saldo con retenciones y saldos a favor está en Impuestos" tone="neutral" icon={<Scale size={16} />} />
         </section>
       )}
 
@@ -146,8 +159,12 @@ export default function Compras() {
           <SearchInput value={busqueda} onChange={setBusqueda} placeholder={seccion === "ventas" ? "Buscar cliente o número" : "Buscar proveedor, CUIT o número"} />
           {seccion !== "proveedores" && (
             <>
-              <label>Desde<input type="date" value={filtros.desde} onChange={(e) => setFiltros((f) => ({ ...f, desde: e.target.value }))} /></label>
-              <label>Hasta<input type="date" value={filtros.hasta} onChange={(e) => setFiltros((f) => ({ ...f, hasta: e.target.value }))} /></label>
+              <label>Mes
+                <select value={filtros.mes} onChange={(e) => setFiltros((f) => ({ ...f, mes: e.target.value }))}>
+                  <option value="">Todo {anio}</option>
+                  {MESES.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
+                </select>
+              </label>
             </>
           )}
           {seccion === "compras" && (
@@ -168,7 +185,7 @@ export default function Compras() {
               </label>
             </>
           )}
-          {hayFiltros && seccion !== "proveedores" && <Button variant="ghost" size="sm" onClick={() => setFiltros({ desde: "", hasta: "", letra: "", destino: "" })}>Ver todo</Button>}
+          {hayFiltros && seccion !== "proveedores" && <Button variant="ghost" size="sm" onClick={() => setFiltros({ mes: "", letra: "", destino: "" })}>Todo {anio}</Button>}
         </div>
 
         {loading && compras.length === 0 && emitidos.length === 0 ? (
@@ -183,7 +200,7 @@ export default function Compras() {
             <EmptyState
               icon={<ShoppingCart size={22} />}
               title={hayFiltros || texto ? "No hay compras con estos filtros" : "Todavía no hay compras"}
-              description={hayFiltros || texto ? "Probá con otras fechas o tocá «Ver todo»." : "Importá «Mis Comprobantes Recibidos» de ARCA o registrá una factura a mano."}
+              description={hayFiltros || texto ? `Probá con otro mes o tocá «Todo ${anio}».` : `No hay compras de ${anio}. Importá «Mis Comprobantes Recibidos» de ARCA o registrá una factura a mano.`}
               action={editar && !hayFiltros && !texto ? <Button icon={<FileUp size={16} />} onClick={() => setImportar(true)}>Importar de ARCA</Button> : undefined}
             />
           ) : (
@@ -245,7 +262,7 @@ export default function Compras() {
             <EmptyState
               icon={<Receipt size={22} />}
               title={hayFiltros || texto ? "No hay comprobantes con estos filtros" : "Todavía no importaste las ventas"}
-              description={hayFiltros || texto ? "Probá con otras fechas." : "Importá «Mis Comprobantes Emitidos» de ARCA: arma el libro de ventas para el IVA sin crear deudas de cobro."}
+              description={hayFiltros || texto ? "Probá con otro mes." : `No hay ventas de ${anio}. Importá «Mis Comprobantes Emitidos» de ARCA: arma el libro de ventas para el IVA sin crear deudas de cobro.`}
               action={editar && !hayFiltros && !texto ? <Button icon={<FileUp size={16} />} onClick={() => setImportar(true)}>Importar de ARCA</Button> : undefined}
             />
           ) : (
@@ -300,7 +317,15 @@ export default function Compras() {
       <ModalImportarArca
         open={importar}
         onClose={() => setImportar(false)}
-        onImported={(tipo) => { setImportar(false); setSeccion(tipo === "emitidos" ? "ventas" : "compras"); void cargar(); }}
+        onImported={(tipo, anios) => {
+          setImportar(false);
+          setSeccion(tipo === "emitidos" ? "ventas" : "compras");
+          setRecargarAnios((n) => n + 1);
+          // Pasa al año de los comprobantes importados (si el archivo es de un solo año, a ese).
+          const destino = anios.length ? Math.max(...anios) : anio;
+          if (destino !== anio) setAnio(destino);
+          else void cargar();
+        }}
       />
     </div>
   );

@@ -153,6 +153,9 @@ export interface FilaArca {
 
 export interface PlanArca {
   tipoArchivo: "recibidos" | "emitidos";
+  anios: number[];
+  desde: string;
+  hasta: string;
   cuitArchivo: string;
   advertencias: string[];
   filas: FilaArca[];
