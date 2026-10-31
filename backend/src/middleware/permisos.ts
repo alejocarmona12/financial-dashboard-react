@@ -28,6 +28,7 @@ const M = "mantenimiento" as const;
 export const PERMISOS = {
   finanzas: { lectura: [D], escritura: [D] }, // movimientos de ingresos y gastos (caja del dueño)
   dashboard: { lectura: [D], escritura: [D] },
+  rentabilidad: { lectura: [D], escritura: [D] }, // margen por máquina y por finca
   ordenes: { lectura: [D, C], escritura: [D] }, // el contador las consulta al vincular facturas y cobros
   presupuestos: { lectura: [D], escritura: [D] },
   trabajos: { lectura: [D], escritura: [D] },

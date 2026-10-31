@@ -23,3 +23,10 @@
 .maquina button { align-self: flex-start; margin-top: 4px; }
 .desc { max-width: 360px; }
 @media (max-width: 640px) { .page { padding: 20px 16px 36px; } }
+.filtros { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.filtros label { display: flex; flex-direction: column; gap: 4px; font-size: 0.75rem; font-weight: 600; color: var(--text-2); }
+.filtros input { min-height: 36px; padding: 0 10px; border: 1px solid var(--border-control); border-radius: 8px; background: var(--surface, #fff); color: var(--text); font: inherit; font-size: 0.875rem; }
+.avisos { margin: 0; padding: 12px 16px 12px 32px; border-radius: 10px; background: var(--warning-soft, #fff6e0); font-size: 0.8125rem; display: flex; flex-direction: column; gap: 4px; }
+.alerta { color: var(--warning-strong, #8a5a00); }
+.negativo { color: var(--negative, #b42318); }
+.notaPie { margin: 0; padding: 12px 16px; color: var(--text-2); font-size: 0.8125rem; border-top: 1px solid var(--border); }

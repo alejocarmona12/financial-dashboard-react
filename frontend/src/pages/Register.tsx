@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
 import api from "../services/Api";
@@ -15,6 +15,13 @@ const Register = () => {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  // Con el registro cerrado (producción) esta pantalla vuelve al ingreso.
+  useEffect(() => {
+    api.get<{ habilitado: boolean }>("/auth/registro")
+      .then((r) => { if (!r.data.habilitado) navigate("/", { replace: true }); })
+      .catch(() => undefined);
+  }, [navigate]);
 
   const handleRegister = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();

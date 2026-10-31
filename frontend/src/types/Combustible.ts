@@ -17,6 +17,9 @@ export interface Combustible {
 
   observaciones?: string;
 
+  /** Máquina a la que se cargó (para la rentabilidad). */
+  maquinaId?: string;
+
   createdAt?: string;
 
   updatedAt?: string;

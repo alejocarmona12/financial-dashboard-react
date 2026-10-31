@@ -1,5 +1,7 @@
 import { Response } from "express";
+import { Types } from "mongoose";
 import Combustible from "../Models/Combustible";
+import { Maquina } from "../Models/catalogos";
 import { AuthRequest } from "../middleware/authMiddleware";
 import {
   deleteSourceMovement,
@@ -7,15 +9,22 @@ import {
 } from "../services/financialMovementService";
 import { pick } from "../utils/pick";
 import { responderErrorGuardado } from "../utils/httpErrors";
-import { fecha, importe, opcion, round2, texto, textoOpcional } from "../utils/validation";
+import { DatosInvalidosError, fecha, importe, opcion, round2, texto, textoOpcional } from "../utils/validation";
 
 const TIPOS = ["camioneta", "tractor", "maquina"] as const;
 
 // Valida la carga completa y calcula el total en el servidor (litros × precio).
-const validarCarga = (datos: Record<string, unknown>) => {
+const validarCarga = async (datos: Record<string, unknown>, userId: string) => {
   const litros = importe(datos.litros, "Litros");
   const precioLitro = importe(datos.precioLitro, "Precio por litro");
+  let maquinaId: Types.ObjectId | undefined;
+  if (datos.maquinaId) {
+    if (!Types.ObjectId.isValid(String(datos.maquinaId))) throw new DatosInvalidosError("Máquina: el valor no es válido.");
+    maquinaId = new Types.ObjectId(String(datos.maquinaId));
+    if (!(await Maquina.exists({ _id: maquinaId, userId }))) throw new DatosInvalidosError("La máquina no existe.");
+  }
   return {
+    maquinaId,
     fecha: fecha(datos.fecha, "La fecha"),
     tipo: opcion(datos.tipo, TIPOS, "El tipo de equipo"),
     equipo: texto(datos.equipo, "El equipo", { max: 120 }),
@@ -36,6 +45,7 @@ const CAMPOS_CARGA = [
   "precioLitro",
   "total",
   "observaciones",
+  "maquinaId",
 ] as const;
 
 // ===============================
@@ -97,7 +107,7 @@ export const crearCarga = async (
   res: Response
 ) => {
   try {
-    const nuevaCarga = new Combustible({ ...validarCarga(pick(req.body, CAMPOS_CARGA)), userId: req.userId });
+    const nuevaCarga = new Combustible({ ...(await validarCarga(pick(req.body, CAMPOS_CARGA), req.userId!)), userId: req.userId });
 
     await nuevaCarga.save();
     await syncCombustibleMovement(nuevaCarga);
@@ -126,10 +136,10 @@ export const actualizarCarga = async (
     }
 
     // Se combinan los datos guardados con los enviados y se valida el resultado completo.
-    const datos = validarCarga({ ...existente.toObject(), ...pick(req.body, CAMPOS_CARGA) });
+    const { maquinaId, ...datos } = await validarCarga({ ...existente.toObject(), ...pick(req.body, CAMPOS_CARGA) }, req.userId!);
     const carga = await Combustible.findOneAndUpdate(
       { _id: req.params.id, userId: req.userId },
-      datos,
+      maquinaId ? { $set: { ...datos, maquinaId } } : { $set: datos, $unset: { maquinaId: 1 } },
       { new: true, runValidators: true }
     );
 

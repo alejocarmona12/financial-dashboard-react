@@ -14,3 +14,19 @@ export const guardarDatosGanancias = async (anio: number, d: unknown) => (await 
 export const crearBien = async (d: BienInput) => (await api.post("/impuestos/bienes", d)).data;
 export const actualizarBien = async (id: string, d: BienInput) => (await api.put(`/impuestos/bienes/${id}`, d)).data;
 export const eliminarBien = async (id: string) => api.delete(`/impuestos/bienes/${id}`);
+
+// ── Reportes ──
+/** Descarga el Excel para el contador (año completo o un mes). */
+export const descargarLibroContador = async (anio: number, mes?: number) => {
+  const respuesta = await api.get<Blob>("/reportes/contador", { params: { anio, ...(mes ? { mes } : {}) }, responseType: "blob" });
+  const nombre = /filename="([^"]+)"/.exec(String(respuesta.headers["content-disposition"] ?? ""))?.[1] ?? `Ledesma_contador_${anio}${mes ? `-${String(mes).padStart(2, "0")}` : ""}.xlsx`;
+  const url = URL.createObjectURL(respuesta.data);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = nombre;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return nombre;
+};

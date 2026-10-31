@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import api from "../services/Api";
 import AuthLayout from "../components/Layout/AuthLayout";
@@ -15,6 +15,11 @@ const Login = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const sessionExpired = searchParams.get("sesion") === "expirada";
+  // El enlace para crear cuenta solo aparece si el servidor tiene el registro abierto.
+  const [registroAbierto, setRegistroAbierto] = useState(false);
+  useEffect(() => {
+    api.get<{ habilitado: boolean }>("/auth/registro").then((r) => setRegistroAbierto(Boolean(r.data.habilitado))).catch(() => setRegistroAbierto(false));
+  }, []);
 
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -35,7 +40,7 @@ const Login = () => {
     <AuthLayout
       title="Iniciar sesión"
       description="Ingresá con tu cuenta para acceder al sistema de gestión."
-      footer={<>¿No tenés cuenta? <Link to="/register">Crear una cuenta</Link></>}
+      footer={registroAbierto ? <>¿No tenés cuenta? <Link to="/register">Crear una cuenta</Link></> : <>¿No tenés usuario? Pedile al dueño que te cree uno.</>}
     >
       {sessionExpired && !error && <p className={styles.notice} role="status">Tu sesión venció. Volvé a ingresar para continuar.</p>}
       {error && <ErrorMessage>{error}</ErrorMessage>}

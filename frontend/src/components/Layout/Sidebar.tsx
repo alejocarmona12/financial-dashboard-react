@@ -10,6 +10,7 @@ import {
   Gauge,
   LayoutDashboard,
   LogOut,
+  PiggyBank,
   ReceiptText,
   ShoppingCart,
   SlidersHorizontal,
@@ -60,6 +61,7 @@ const gruposDuenio: NavGroup[] = [
     items: [
       { label: "Ingresos", to: "/ingresos", Icon: BarChart3 },
       { label: "Gastos", to: "/gastos", Icon: TrendingDown },
+      { label: "Rentabilidad", to: "/rentabilidad", Icon: PiggyBank },
       { label: "Compras e IVA", to: "/compras", Icon: ShoppingCart },
       { label: "Impuestos", to: "/impuestos", Icon: Landmark },
       { label: "Combustible", to: "/gastos-combustible", Icon: Fuel },

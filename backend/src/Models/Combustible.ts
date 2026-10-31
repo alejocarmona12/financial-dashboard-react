@@ -54,6 +54,9 @@ const CombustibleSchema = new Schema(
       default: "",
       trim: true,
     },
+
+    // Máquina a la que se cargó (opcional): se usa para la rentabilidad por máquina.
+    maquinaId: { type: Schema.Types.ObjectId, ref: "Maquina", index: true },
   },
   {
     timestamps: true,

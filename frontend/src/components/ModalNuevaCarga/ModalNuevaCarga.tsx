@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Combustible } from "../../types/Combustible";
+import type { Maquina } from "../../types/Configuracion";
+import { listarCatalogo } from "../../services/ConfiguracionService";
 import { Button, ErrorMessage, Modal, SelectField, TextAreaField, TextField, layout } from "../ui";
 import { formatMoney, todayInputValue } from "../../utils/format";
 import { getErrorMessage } from "../../utils/errors";
@@ -24,6 +26,7 @@ const formularioInicial = (): Combustible => ({
   precioLitro: 0,
   total: 0,
   observaciones: "",
+  maquinaId: "",
 });
 
 const formatearFechaParaInput = (fecha: string) => {
@@ -37,10 +40,16 @@ export default function ModalNuevaCarga({ open, onClose, carga, onGuardar }: Pro
   const [errorServidor, setErrorServidor] = useState("");
   const [loading, setLoading] = useState(false);
   const [snapshot, setSnapshot] = useState("");
+  const [maquinas, setMaquinas] = useState<Maquina[]>([]);
 
   useEffect(() => {
     if (!open) return;
-    const base = carga ? { ...carga, fecha: formatearFechaParaInput(carga.fecha) } : formularioInicial();
+    listarCatalogo<Maquina>("maquinas").then(setMaquinas).catch(() => setMaquinas([]));
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const base = carga ? { ...carga, fecha: formatearFechaParaInput(carga.fecha), maquinaId: carga.maquinaId ?? "" } : formularioInicial();
     setFormData(base);
     setSnapshot(JSON.stringify(base));
     setErrores({});
@@ -52,6 +61,18 @@ export default function ModalNuevaCarga({ open, onClose, carga, onGuardar }: Pro
   const set = <K extends keyof Combustible>(campo: K, valor: Combustible[K]) => {
     setFormData((prev) => ({ ...prev, [campo]: valor }));
     setErrores((prev) => ({ ...prev, [campo]: undefined }));
+  };
+
+  // Al elegir una máquina se completa el equipo con su nombre (si estaba vacío).
+  const elegirMaquina = (id: string) => {
+    const m = maquinas.find((x) => x._id === id);
+    setFormData((prev) => ({
+      ...prev,
+      maquinaId: id,
+      tipo: m ? "maquina" : prev.tipo,
+      equipo: m && !prev.equipo.trim() ? `${m.nombre}${m.patente && !m.nombre.includes(m.patente) ? ` (${m.patente})` : ""}` : prev.equipo,
+    }));
+    setErrores((prev) => ({ ...prev, equipo: undefined }));
   };
 
   const validar = () => {
@@ -101,6 +122,10 @@ export default function ModalNuevaCarga({ open, onClose, carga, onGuardar }: Pro
       <form id="form-carga" onSubmit={guardar} noValidate className={layout.formGrid}>
         {errorServidor && <div className={layout.formFull}><ErrorMessage>{errorServidor}</ErrorMessage></div>}
         <TextField label="Fecha" required type="date" value={formData.fecha} onChange={(e) => set("fecha", e.target.value)} error={errores.fecha} />
+        <SelectField label="Máquina" value={formData.maquinaId ?? ""} hint="Elegila si es una de las podadoras: suma a su rentabilidad." onChange={(e) => elegirMaquina(e.target.value)}>
+          <option value="">Otro equipo (camioneta, tractor…)</option>
+          {maquinas.filter((m) => m.activo || m._id === formData.maquinaId).map((m) => <option key={m._id} value={m._id}>{m.nombre}{m.patente && !m.nombre.includes(m.patente) ? ` (${m.patente})` : ""}</option>)}
+        </SelectField>
         <SelectField label="Tipo de equipo" value={formData.tipo} onChange={(e) => set("tipo", e.target.value as Combustible["tipo"])}>
           <option value="camioneta">Camioneta</option>
           <option value="tractor">Tractor</option>

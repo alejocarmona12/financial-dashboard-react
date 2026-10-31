@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { AlertTriangle, CreditCard, FileUp, Landmark, Plus, ReceiptText, RefreshCw, Scale, ShoppingCart } from "lucide-react";
+import { AlertTriangle, CreditCard, FileSpreadsheet, FileUp, Landmark, Plus, ReceiptText, RefreshCw, Scale, ShoppingCart } from "lucide-react";
 import { Button, Card, ErrorMessage, KpiCard, PageHeader, Skeleton, Table, cell } from "../components/ui";
 import styles from "../components/paneles/Paneles.module.css";
 import type { MesIva, PosicionIva, ResultadoGanancias } from "../types/Impuestos";
@@ -160,6 +160,7 @@ export default function PanelContador() {
               <button type="button" className={styles.accion} onClick={() => navigate("/compras")}><ShoppingCart size={20} /><span>Compras e IVA<small>Compras, ventas según ARCA, proveedores</small></span></button>
               <button type="button" className={styles.accion} onClick={() => navigate("/facturacion")}><ReceiptText size={20} /><span>Facturas<small>Facturas emitidas del sistema</small></span></button>
               <button type="button" className={styles.accion} onClick={() => navigate("/cobros")}><CreditCard size={20} /><span>Cobros y retenciones<small>Órdenes de pago y certificados</small></span></button>
+              <button type="button" className={styles.accion} onClick={() => navigate("/impuestos?ver=reportes")}><FileSpreadsheet size={20} /><span>Reportes en Excel<small>Libros IVA, retenciones y Ganancias</small></span></button>
             </div>
           </Card>
         </>
