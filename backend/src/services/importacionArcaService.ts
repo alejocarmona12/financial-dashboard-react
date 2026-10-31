@@ -134,6 +134,19 @@ const numeroFactura = (texto: string) => {
   return { pv: partes.length > 1 ? Number(partes[0]) : undefined, numero: Number(partes[partes.length - 1]) };
 };
 
+/**
+ * Al registrar una factura en el sistema, la vincula con su comprobante emitido de ARCA
+ * (mismo número y punto de venta, si se informó). Solo si hay uno y todavía no está vinculado.
+ */
+export const vincularFacturaConEmitido = async (userId: Types.ObjectId, factura: { _id: Types.ObjectId; numero: string }) => {
+  if (await ComprobanteEmitido.exists({ userId, facturaId: factura._id })) return;
+  const n = numeroFactura(factura.numero);
+  if (!n) return;
+  const candidatos = await ComprobanteEmitido.find({ userId, numero: n.numero, notaCredito: false, ...(n.pv !== undefined ? { puntoVenta: n.pv } : {}) }).select("_id facturaId").lean<Array<{ _id: Types.ObjectId; facturaId?: Types.ObjectId }>>();
+  if (candidatos.length !== 1 || candidatos[0].facturaId) return;
+  await ComprobanteEmitido.updateOne({ _id: candidatos[0]._id, userId }, { $set: { facturaId: factura._id } });
+};
+
 export const analizarArca = async (hojas: Hojas, userId: string): Promise<PlanArca> => {
   const filas = Object.values(hojas)[0] ?? [];
   const titulo = String(filas[0]?.find((c) => c !== null) ?? "");

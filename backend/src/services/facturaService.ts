@@ -3,8 +3,10 @@ import Factura from "../Models/Factura";
 import Orden from "../Models/Orden";
 import Cobro from "../Models/Cobro";
 import TrabajoTaller from "../Models/TrabajoTaller";
+import ComprobanteEmitido from "../Models/ComprobanteEmitido";
 import { Cliente } from "../Models/catalogos";
 import { recalcularOrden } from "./trabajoService";
+import { vincularFacturaConEmitido } from "./importacionArcaService";
 import { filtroCobrosDeFactura, recalcularEstadoOrden, recalcularFacturas } from "./cobroService";
 import { DatosInvalidosError, enlaceOpcional, fecha, importe, texto, textoOpcional } from "../utils/validation";
 
@@ -76,6 +78,7 @@ export const guardarFactura = async (userIdRaw: string, datos: Datos, facturaId?
     factura = await Factura.create({ ...campos, userId });
   }
   await recalcularFacturas([factura._id], userId);
+  await vincularFacturaConEmitido(userId, factura);
   if (ordenAnterior && String(ordenAnterior) !== String(ordenId ?? "")) await recalcularEstadoOrden(ordenAnterior, userId);
   return factura;
 };
@@ -88,6 +91,7 @@ export const eliminarFactura = async (userIdRaw: string, facturaId: string) => {
   const taller = await TrabajoTaller.findOne({ userId, facturaId: factura._id }).select("numero").lean<{ numero: string }>();
   if (taller) throw new DatosInvalidosError(`La factura está vinculada al trabajo de taller ${taller.numero}. Quitala de ese trabajo primero.`);
   await factura.deleteOne();
+  await ComprobanteEmitido.updateMany({ userId, facturaId: factura._id }, { $unset: { facturaId: 1 } });
   if (factura.ordenId) await recalcularEstadoOrden(factura.ordenId, userId);
   return factura;
 };
