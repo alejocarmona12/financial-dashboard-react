@@ -185,6 +185,9 @@ export default function ModalCompra({ open, compra, maquinas, proveedores, onClo
           <p className={`${layout.formFull} ${styles.nota}`}>Un comprobante {tipo?.letra || "sin letra"} no discrimina IVA: no da crédito fiscal. Cargá el total; cuenta como gasto para Ganancias.</p>
         )}
 
+        {deArca && (compra?.otrosConceptos ?? 0) > 0 && (
+          <p className={`${layout.formFull} ${styles.aviso}`}>El total incluye {formatMoney(compra?.otrosConceptos ?? 0, 2)} que ARCA no detalla (en tiques de combustible, los impuestos al combustible). No da crédito fiscal y cuenta como gasto en Ganancias.</p>
+        )}
         <TextField label="No gravado" type="number" min="0" step="0.01" inputMode="decimal" disabled={deArca} value={String(form.noGravado)} onChange={(e) => set("noGravado", monto(e.target.value))} />
         <TextField label="Exento" type="number" min="0" step="0.01" inputMode="decimal" disabled={deArca} value={String(form.exento)} onChange={(e) => set("exento", monto(e.target.value))} />
         <TextField label="Percepción de IVA" type="number" min="0" step="0.01" inputMode="decimal" value={String(form.percepcionIva)} hint="Se descuenta del IVA a pagar." onChange={(e) => set("percepcionIva", monto(e.target.value))} />

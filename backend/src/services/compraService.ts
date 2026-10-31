@@ -32,7 +32,7 @@ export const formatoCuit = (value: unknown) => {
 };
 
 /** Importes con signo (las notas de crédito restan) y crédito fiscal computable. */
-export const importesFiscales = (c: { notaCredito?: boolean; letra?: string; netoGravado?: number; noGravado?: number; exento?: number; totalIva?: number; otrosTributos?: number; percepcionIva?: number; percepcionIibb?: number; total?: number }) => {
+export const importesFiscales = (c: { notaCredito?: boolean; letra?: string; netoGravado?: number; noGravado?: number; exento?: number; totalIva?: number; otrosTributos?: number; otrosConceptos?: number; percepcionIva?: number; percepcionIibb?: number; total?: number }) => {
   const s = c.notaCredito ? -1 : 1;
   const iva = c.totalIva ?? 0;
   return {
@@ -42,6 +42,7 @@ export const importesFiscales = (c: { notaCredito?: boolean; letra?: string; net
     totalIva: s * iva,
     creditoFiscal: discriminaIva(c.letra ?? "") ? s * iva : 0,
     otrosTributos: s * (c.otrosTributos ?? 0),
+    otrosConceptos: s * (c.otrosConceptos ?? 0),
     percepcionIva: s * (c.percepcionIva ?? 0),
     percepcionIibb: s * (c.percepcionIibb ?? 0),
     sinClasificar: s * round2((c.otrosTributos ?? 0) - (c.percepcionIva ?? 0) - (c.percepcionIibb ?? 0)),

@@ -37,7 +37,7 @@ const filtroPeriodo = (q: Record<string, string | undefined>) => {
 
 type Fiscal = Parameters<typeof importesFiscales>[0];
 const totalizar = (docs: Fiscal[]) => {
-  const t = { cantidad: docs.length, netoGravado: 0, noGravado: 0, exento: 0, totalIva: 0, creditoFiscal: 0, otrosTributos: 0, percepcionIva: 0, percepcionIibb: 0, sinClasificar: 0, total: 0 };
+  const t = { cantidad: docs.length, netoGravado: 0, noGravado: 0, exento: 0, totalIva: 0, creditoFiscal: 0, otrosTributos: 0, otrosConceptos: 0, percepcionIva: 0, percepcionIibb: 0, sinClasificar: 0, total: 0 };
   for (const d of docs) {
     const f = importesFiscales(d);
     for (const k of Object.keys(f) as Array<keyof typeof f>) t[k] += f[k];

@@ -23,6 +23,9 @@ const comprobanteEmitidoSchema = new Schema(
     exento: { type: Number, default: 0 },
     totalIva: { type: Number, default: 0 },
     otrosTributos: { type: Number, default: 0 },
+    // Parte del total que ARCA no detalla en ninguna columna (en tiques de combustible suelen ser
+    // los impuestos al combustible). No da crédito fiscal; en Ganancias cuenta como gasto.
+    otrosConceptos: { type: Number, default: 0 },
     total: { type: Number, required: true },
     facturaId: { type: Schema.Types.ObjectId, ref: "Factura", index: true },
   },

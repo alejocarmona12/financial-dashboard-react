@@ -37,6 +37,7 @@ export interface FilaArca {
   exento: number;
   totalIva: number;
   otrosTributos: number;
+  otrosConceptos: number;
   total: number;
   /** Emitidos: factura del sistema con el mismo número (se vincula, no se duplica). */
   facturaId?: string;
@@ -185,6 +186,7 @@ export const analizarArca = async (hojas: Hojas, userId: string): Promise<PlanAr
       exento: round2(numeroArca(valor(f, COLUMNAS.exento))),
       totalIva: round2(numeroArca(valor(f, COLUMNAS.totalIva))),
       otrosTributos: round2(numeroArca(valor(f, COLUMNAS.otros))),
+      otrosConceptos: 0,
       total: round2(numeroArca(valor(f, COLUMNAS.total))),
     };
     const moneda = String(valor(f, COLUMNAS.moneda) ?? "$").trim();
@@ -202,8 +204,14 @@ export const analizarArca = async (hojas: Hojas, userId: string): Promise<PlanAr
       if (Math.abs(sumaNetos(alicuotas) - fila.netoGravado) > TOLERANCIA_CIERRE || Math.abs(sumaIva(alicuotas) - fila.totalIva) > TOLERANCIA_CIERRE)
         avisos.push("el detalle por alícuota no coincide con los totales");
       const suma = round2(fila.netoGravado + fila.noGravado + fila.exento + fila.totalIva + fila.otrosTributos);
-      if (Math.abs(suma - fila.total) > TOLERANCIA_CIERRE)
+      const diferencia = round2(fila.total - suma);
+      if (diferencia > TOLERANCIA_CIERRE) {
+        // El total trae un concepto que ARCA no detalla (típico: impuestos al combustible en tiques de estaciones).
+        fila.otrosConceptos = diferencia;
+        avisos.push(`el total incluye ${diferencia.toFixed(2)} que ARCA no detalla (en combustible suelen ser los impuestos al combustible): se guarda como «otros conceptos», sin crédito fiscal y como gasto`);
+      } else if (diferencia < -TOLERANCIA_CIERRE) {
         avisos.push(`los importes suman ${suma.toFixed(2)} y el total es ${fila.total.toFixed(2)} (diferencia del emisor; se toma como figura en ARCA)`);
+      }
       if (avisos.length) fila.advertencia = avisos.join("; ");
     }
     if (errores.length) {
@@ -300,6 +308,7 @@ const datosComunes = (f: FilaArca, userId: Types.ObjectId) => ({
   exento: f.exento,
   totalIva: f.totalIva,
   otrosTributos: f.otrosTributos,
+  otrosConceptos: f.otrosConceptos,
   total: f.total,
 });
 

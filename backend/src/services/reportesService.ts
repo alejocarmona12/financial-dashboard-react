@@ -66,7 +66,7 @@ export const libroContador = async (userId: string, anio: number, mes?: number) 
     const o = otrasAlicuotas(a);
     return [new Date(c.fecha), c.tipo, comprobante(c.puntoVenta, c.numero), c.clienteCuit, c.clienteNombre,
       s * (a.neto21 ?? 0), s * (a.iva21 ?? 0), s * (a.neto105 ?? 0), s * (a.iva105 ?? 0), s * (a.neto27 ?? 0), s * (a.iva27 ?? 0), s * o.neto, s * o.iva,
-      s * c.noGravado, s * c.exento, s * c.otrosTributos, s * c.totalIva, s * c.total, c.cae, "ARCA"];
+      s * c.noGravado, s * c.exento, s * (c.otrosConceptos ?? 0), s * c.otrosTributos, s * c.totalIva, s * c.total, c.cae, "ARCA"];
   });
   // Meses sin comprobantes de ARCA: facturas del sistema (provisorio, sin detalle por alícuota).
   const mesesSistema = [...ventasMes.entries()].filter(([, v]) => v.fuente === "facturas").map(([p]) => p);
@@ -74,7 +74,7 @@ export const libroContador = async (userId: string, anio: number, mes?: number) 
     const facturas = await Factura.find({ userId: uid, fecha: { $gte: desde, $lt: hasta }, estado: { $ne: "Cancelada" } }).sort({ fecha: 1 }).lean();
     for (const f of facturas) {
       if (!mesesSistema.includes(new Date(f.fecha).toISOString().slice(0, 7))) continue;
-      filasVentas.push([new Date(f.fecha), "Factura (sistema)", f.numero, "", f.cliente, null, null, null, null, null, null, f.neto, f.iva, null, null, null, f.iva, f.total, "", "Sistema (provisorio)"]);
+      filasVentas.push([new Date(f.fecha), "Factura (sistema)", f.numero, "", f.cliente, null, null, null, null, null, null, f.neto, f.iva, null, null, null, null, f.iva, f.total, "", "Sistema (provisorio)"]);
     }
     filasVentas.sort((x, y) => (x[0] as Date).getTime() - (y[0] as Date).getTime());
   }
@@ -85,7 +85,7 @@ export const libroContador = async (userId: string, anio: number, mes?: number) 
     columnas: [
       { titulo: "Fecha", formato: "fecha" }, { titulo: "Tipo", ancho: 20 }, { titulo: "Número", ancho: 16 }, { titulo: "CUIT", ancho: 15 }, { titulo: "Cliente", ancho: 32 },
       m("Neto 21%"), m("IVA 21%"), m("Neto 10,5%"), m("IVA 10,5%"), m("Neto 27%"), m("IVA 27%"), m("Neto otras alícuotas"), m("IVA otras alícuotas"),
-      m("No gravado"), m("Exento"), m("Otros tributos"), m("IVA total"), m("Total"), { titulo: "CAE", ancho: 16 }, { titulo: "Origen", ancho: 18 },
+      m("No gravado"), m("Exento"), m("Otros conceptos (no detallados por ARCA)"), m("Otros tributos"), m("IVA total"), m("Total"), { titulo: "CAE", ancho: 16 }, { titulo: "Origen", ancho: 18 },
     ],
     filas: filasVentas,
     totales: true,
@@ -103,7 +103,7 @@ export const libroContador = async (userId: string, anio: number, mes?: number) 
     columnas: [
       { titulo: "Fecha", formato: "fecha" }, { titulo: "Tipo", ancho: 20 }, { titulo: "Número", ancho: 16 }, { titulo: "CUIT", ancho: 15 }, { titulo: "Proveedor", ancho: 32 },
       m("Neto 21%"), m("IVA 21%"), m("Neto 10,5%"), m("IVA 10,5%"), m("Neto 27%"), m("IVA 27%"), m("Neto otras alícuotas"), m("IVA otras alícuotas"),
-      m("No gravado"), m("Exento"), m("Percepción IVA"), m("Percepción IIBB"), m("Otros tributos sin clasificar"), m("Total"), m("Crédito fiscal computable"),
+      m("No gravado"), m("Exento"), m("Otros conceptos (no detallados por ARCA)"), m("Percepción IVA"), m("Percepción IIBB"), m("Otros tributos sin clasificar"), m("Total"), m("Crédito fiscal computable"),
       { titulo: "Destino", ancho: 22 }, { titulo: "Descripción", ancho: 30 }, { titulo: "CAE", ancho: 16 }, { titulo: "Origen", ancho: 10 },
     ],
     filas: compras.map((c) => {
@@ -114,11 +114,15 @@ export const libroContador = async (userId: string, anio: number, mes?: number) 
       const computable = c.letra === "A" || c.letra === "M" ? c.totalIva : 0;
       return [new Date(c.fecha), c.tipo, comprobante(c.puntoVenta, c.numero), c.proveedorCuit, c.proveedorNombre,
         s * (a.neto21 ?? 0), s * (a.iva21 ?? 0), s * (a.neto105 ?? 0), s * (a.iva105 ?? 0), s * (a.neto27 ?? 0), s * (a.iva27 ?? 0), s * o.neto, s * o.iva,
-        s * c.noGravado, s * c.exento, s * (c.percepcionIva ?? 0), s * (c.percepcionIibb ?? 0), s * sinClasificar, s * c.total, s * computable,
+        s * c.noGravado, s * c.exento, s * (c.otrosConceptos ?? 0), s * (c.percepcionIva ?? 0), s * (c.percepcionIibb ?? 0), s * sinClasificar, s * c.total, s * computable,
         c.destino, c.descripcion, c.cae, c.origen === "arca" ? "ARCA" : "Manual"];
     }),
     totales: true,
-    notas: ["Las notas de crédito van en negativo.", "Las facturas B y C no dan crédito fiscal: su IVA no se computa."],
+    notas: [
+      "Las notas de crédito van en negativo.",
+      "Las facturas B y C no dan crédito fiscal: su IVA no se computa.",
+      "«Otros conceptos»: parte del total que ARCA no detalla (en tiques de combustible, los impuestos al combustible). No da crédito fiscal.",
+    ],
   });
 
   // ── Retenciones sufridas ──

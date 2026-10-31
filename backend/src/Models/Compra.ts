@@ -71,6 +71,9 @@ const compraSchema = new Schema(
     totalIva: { type: Number, default: 0 },
     // "Otros tributos" de ARCA. ARCA no distingue percepción de IVA o de IIBB: se clasifica a mano.
     otrosTributos: { type: Number, default: 0 },
+    // Parte del total que ARCA no detalla en ninguna columna (en tiques de combustible suelen ser
+    // los impuestos al combustible). No da crédito fiscal; en Ganancias cuenta como gasto.
+    otrosConceptos: { type: Number, default: 0 },
     percepcionIva: { type: Number, default: 0 },
     percepcionIibb: { type: Number, default: 0 },
     total: { type: Number, required: true },

@@ -7,6 +7,8 @@ import { Maquina } from "../Models/catalogos";
 import { DatosInvalidosError, fecha, importe, round2, texto, textoOpcional } from "../utils/validation";
 import { signo, ventasMensuales } from "./ivaService";
 
+// Gasto de compras: en A y M, neto + no gravado + exento + otros conceptos no detallados (el IVA
+// computable y las percepciones no son gasto); en B, C y otros, el total sin percepciones.
 // Estimación de Ganancias de una persona humana con actividad empresaria (tercera categoría).
 // Ventas netas − gastos de las compras − amortizaciones − otros gastos = ganancia neta.
 // − deducciones personales y generales = ganancia neta sujeta a impuesto → escala del art. 94.
@@ -143,7 +145,7 @@ export const calcularGanancias = async (userId: string, anio: number) => {
             $sum: {
               $cond: [
                 { $in: ["$letra", ["A", "M"]] },
-                { $add: [signo("netoGravado"), signo("noGravado"), signo("exento")] },
+                { $add: [signo("netoGravado"), signo("noGravado"), signo("exento"), { $cond: ["$notaCredito", { $multiply: [{ $ifNull: ["$otrosConceptos", 0] }, -1] }, { $ifNull: ["$otrosConceptos", 0] }] }] },
                 { $subtract: [signo("total"), signo("otrosTributos")] },
               ],
             },
@@ -174,7 +176,7 @@ export const calcularGanancias = async (userId: string, anio: number) => {
   const sugerencias = comprasBienUso.filter((c) => !vinculadas.has(String(c._id))).map((c) => ({
     compraId: String(c._id), fecha: c.fecha, proveedor: c.proveedorNombre, comprobante: `${c.tipo} ${String(c.puntoVenta).padStart(5, "0")}-${String(c.numero).padStart(8, "0")}`,
     descripcion: c.descripcion, maquinaId: c.maquinaId ? String(c.maquinaId) : undefined,
-    valorSugerido: round2(["A", "M"].includes(c.letra) ? c.netoGravado + c.noGravado + c.exento : c.total),
+    valorSugerido: round2(["A", "M"].includes(c.letra) ? c.netoGravado + c.noGravado + c.exento + ((c as { otrosConceptos?: number }).otrosConceptos ?? 0) : c.total),
   }));
   if (sugerencias.length) avisos.push(`Hay ${sugerencias.length} ${sugerencias.length === 1 ? "compra marcada" : "compras marcadas"} como bien de uso sin cargar en la lista de amortizaciones: no se están descontando.`);
 

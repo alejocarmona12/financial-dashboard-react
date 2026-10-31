@@ -48,6 +48,8 @@ interface ComprobanteBase {
   exento: number;
   totalIva: number;
   otrosTributos: number;
+  /** Parte del total que ARCA no detalla (impuestos al combustible en tiques). */
+  otrosConceptos?: number;
   total: number;
 }
 
@@ -80,6 +82,7 @@ export interface TotalesCompras {
   totalIva: number;
   creditoFiscal: number;
   otrosTributos: number;
+  otrosConceptos: number;
   percepcionIva: number;
   percepcionIibb: number;
   sinClasificar: number;
