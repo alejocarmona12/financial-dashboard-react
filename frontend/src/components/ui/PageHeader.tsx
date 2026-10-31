@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import styles from "./ui.module.css";
+import { ETIQUETA_ROL, rolActual } from "../../utils/permisos";
 
 export interface Breadcrumb {
   label: string;
@@ -17,7 +18,9 @@ interface PageHeaderProps {
 export default function PageHeader({ title, description, breadcrumbs, actions }: PageHeaderProps) {
   // Título de la pestaña del navegador según la pantalla.
   useEffect(() => {
-    document.title = `${title} · Ledesma`;
+    // Fuera del dueño se aclara el perfil: así se distinguen las pestañas de cada usuario.
+    const rol = rolActual();
+    document.title = rol === "dueño" ? `${title} · Ledesma` : `${title} · Ledesma (${ETIQUETA_ROL[rol]})`;
   }, [title]);
 
   return (

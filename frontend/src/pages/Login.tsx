@@ -22,7 +22,6 @@ const Login = () => {
     setLoading(true);
     try {
       const response = await api.post("/auth/login", { email: email.trim(), password });
-      localStorage.removeItem("auth");
       guardarSesion({ token: response.data.token, email: response.data.email ?? email, name: response.data.name ?? "", rol: response.data.rol ?? "dueño", debeCambiarPassword: Boolean(response.data.debeCambiarPassword) });
       navigate(response.data.debeCambiarPassword ? "/cambiar-password" : inicioPara(response.data.rol ?? "dueño"));
     } catch (requestError) {

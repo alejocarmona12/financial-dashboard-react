@@ -6,11 +6,14 @@ import { Button, Card, EmptyState, ErrorMessage, KpiCard, PageHeader, SearchInpu
 import { formatDate, formatMoney } from "../utils/format";
 import { getErrorMessage } from "../utils/errors";
 import styles from "./Facturacion.module.css";
+import { puedeVer } from "../utils/permisos";
 
 const MONTHS = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 type EstadoFiltro = "Todos" | "Con saldo" | FacturaListado["estado"];
 
 export default function Facturacion() {
+  // El contador no entra a Órdenes de compra: carga las facturas desde Cobros.
+  const veOrdenes = puedeVer("ordenes");
   const [items, setItems] = useState<FacturaListado[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -92,8 +95,8 @@ export default function Facturacion() {
           <EmptyState
             icon={<ReceiptText size={22} />}
             title="Todavía no hay facturas emitidas"
-            description="Para facturar, abrí una orden de compra, cargá sus trabajos y registrá la factura desde la pestaña Facturas del expediente."
-            action={<Link className={styles.linkButton} to="/ordenes-compra">Ir a Órdenes de compra</Link>}
+            description={veOrdenes ? "Para facturar, abrí una orden de compra, cargá sus trabajos y registrá la factura desde la pestaña Facturas del expediente." : "Las facturas emitidas se cargan desde Cobros (botón «Cargar factura») o se importan de ARCA en Compras e IVA."}
+            action={veOrdenes ? <Link className={styles.linkButton} to="/ordenes-compra">Ir a Órdenes de compra</Link> : <Link className={styles.linkButton} to="/cobros">Ir a Cobros</Link>}
           />
         </Card>
       ) : (
@@ -134,7 +137,7 @@ export default function Facturacion() {
                     <td data-label="Factura">{item.numero ? <span className={cell.mono}>{item.numero}</span> : <span className={cell.muted} title="Orden marcada como facturada antes del registro de facturas">Circuito anterior</span>}</td>
                     <td data-label="Fecha" className={cell.muted}>{formatDate(item.fecha)}</td>
                     <td data-label="Cliente">{item.cliente}</td>
-                    <td data-label="Orden">{item.ordenId && item.ordenNumero ? <Link className={styles.orderLink} to={`/ordenes-compra?open=${item.ordenId}`}>{item.ordenNumero}</Link> : <span className={cell.muted}>—</span>}</td>
+                    <td data-label="Orden">{item.ordenId && item.ordenNumero ? (veOrdenes ? <Link className={styles.orderLink} to={`/ordenes-compra?open=${item.ordenId}`}>{item.ordenNumero}</Link> : <span>{item.ordenNumero}</span>) : <span className={cell.muted}>—</span>}</td>
                     <td data-label="Total" className={`${cell.right} ${cell.strong}`}>{item.total > 0 ? formatMoney(item.total, 2) : <span className={cell.muted}>Sin importe</span>}</td>
                     <td data-label="Cobrado" className={cell.right}>{item.cobradoBruto > 0 ? formatMoney(item.cobradoBruto, 2) : <span className={cell.muted}>—</span>}</td>
                     <td data-label="Saldo" className={`${cell.right} ${item.saldo > 0 ? styles.saldo : cell.muted}`}>{item.saldo > 0 ? formatMoney(item.saldo, 2) : "—"}</td>

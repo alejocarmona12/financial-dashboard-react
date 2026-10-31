@@ -82,9 +82,9 @@ export default function Mantenimiento() {
   return (
     <div className={styles.page}>
       <PageHeader
-        breadcrumbs={[{ label: "Finanzas" }, { label: "Mantenimiento" }]}
+        breadcrumbs={[{ label: importes ? "Finanzas" : "Máquinas" }, { label: "Mantenimiento" }]}
         title="Mantenimiento de máquinas"
-        description="Repuestos, reparaciones y services de cada máquina. Cada registro queda también como gasto en Finanzas."
+        description={importes ? "Repuestos, reparaciones y services de cada máquina. Cada registro queda también como gasto en Finanzas." : "Repuestos, reparaciones y services de cada máquina."}
         actions={editar ? <Button icon={<Plus size={18} />} onClick={() => setModal({ open: true, item: null })} disabled={maquinas.length === 0}>Registrar mantenimiento</Button> : undefined}
       />
 

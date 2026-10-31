@@ -22,21 +22,24 @@ const D = "dueño" as const;
 const C = "contador" as const;
 const M = "mantenimiento" as const;
 
-/** Mapa de permisos de toda la aplicación (un solo lugar). */
+/** Mapa de permisos de toda la aplicación (un solo lugar).
+ *  El contador y mantenimiento tienen su propio panel: no acceden a las pantallas del dueño.
+ *  El contador conserva la lectura de órdenes y catálogos porque las facturas y los cobros los usan. */
 export const PERMISOS = {
-  finanzas: { lectura: [D, C], escritura: [D, C] }, // movimientos de ingresos y gastos
-  dashboard: { lectura: [D, C], escritura: [D] },
-  ordenes: { lectura: [D, C], escritura: [D] },
-  presupuestos: { lectura: [D, C], escritura: [D] },
-  trabajos: { lectura: [D, C], escritura: [D] },
-  taller: { lectura: [D, C], escritura: [D] },
+  finanzas: { lectura: [D], escritura: [D] }, // movimientos de ingresos y gastos (caja del dueño)
+  dashboard: { lectura: [D], escritura: [D] },
+  ordenes: { lectura: [D, C], escritura: [D] }, // el contador las consulta al vincular facturas y cobros
+  presupuestos: { lectura: [D], escritura: [D] },
+  trabajos: { lectura: [D], escritura: [D] },
+  taller: { lectura: [D], escritura: [D] },
   facturas: { lectura: [D, C], escritura: [D, C] },
   cobros: { lectura: [D, C], escritura: [D, C] },
   compras: { lectura: [D, C], escritura: [D, C] }, // compras, proveedores y comprobantes de ARCA
+  impuestos: { lectura: [D, C], escritura: [D, C] }, // posición de IVA, IIBB y datos del contador
   importacion: { lectura: [D], escritura: [D] },
-  combustible: { lectura: [D, C, M], escritura: [D, M] },
-  mantenimiento: { lectura: [D, C, M], escritura: [D, M] },
-  configuracion: { lectura: [D, C], escritura: [D] },
+  combustible: { lectura: [D, M], escritura: [D, M] },
+  mantenimiento: { lectura: [D, M], escritura: [D, M] },
+  configuracion: { lectura: [D, C], escritura: [D] }, // el contador lee clientes, cuentas y tipos de retención
   // Mantenimiento solo necesita ver las máquinas y el personal para cargar sus registros.
   configuracionMaquinas: { lectura: [D, C, M], escritura: [D] },
   usuarios: { lectura: [D], escritura: [D] },

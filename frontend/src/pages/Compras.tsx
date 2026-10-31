@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { FileUp, Pencil, Plus, Receipt, RefreshCw, Scale, ShoppingCart, Trash2, Truck } from "lucide-react";
 import { Button, Card, EmptyState, EnlaceCorreo, ErrorMessage, KpiCard, PageHeader, SearchInput, Skeleton, Table, Tabs, cell, useFeedback } from "../components/ui";
 import ModalCompra from "../components/compras/ModalCompra";
@@ -33,6 +34,15 @@ export default function Compras() {
   const [error, setError] = useState("");
   const [modal, setModal] = useState<{ open: boolean; item: Compra | null }>({ open: false, item: null });
   const [importar, setImportar] = useState(false);
+  const [params, setParams] = useSearchParams();
+
+  // Enlaces directos desde el panel del contador: ?importar=1 y ?nueva=1.
+  useEffect(() => {
+    if (!editar || (!params.get("importar") && !params.get("nueva"))) return;
+    if (params.get("importar")) setImportar(true);
+    else setModal({ open: true, item: null });
+    setParams({}, { replace: true });
+  }, [params, setParams, editar]);
 
   const cargar = useCallback(async () => {
     try {

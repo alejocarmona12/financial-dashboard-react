@@ -1,5 +1,5 @@
 import axios from "axios";
-import { clearSession } from "../utils/session";
+import { clearSession, leerToken } from "../utils/session";
 
 // Detecta automáticamente si estás en Netlify o en tu computadora
 export const API_URL = import.meta.env.PROD
@@ -11,7 +11,8 @@ const api = axios.create({
 });
 
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem("token");
+  // Cada pestaña manda el token de su propio usuario.
+  const token = leerToken();
 
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;

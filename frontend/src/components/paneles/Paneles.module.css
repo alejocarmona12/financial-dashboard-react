@@ -1,0 +1,25 @@
+.page { max-width: 1320px; padding: 28px clamp(16px, 3vw, 36px) 48px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.acciones { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr)); gap: 12px; }
+.accion { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface, #fff); color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.accion:hover { border-color: var(--brand); }
+.accion:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.accion svg { flex: none; color: var(--brand); }
+.accion small { display: block; color: var(--text-2); font-weight: 400; font-size: 0.75rem; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 14px; }
+.columnas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); gap: 16px; align-items: start; }
+.pendientes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.pendientes li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; font-size: 0.875rem; }
+.pendientes li > span { display: flex; align-items: flex-start; gap: 8px; }
+.pendientes li > span svg { flex: none; margin-top: 3px; color: var(--warning-strong, #8a5a00); }
+.pendientes li + li { border-top: 1px solid var(--border); }
+.ok { margin: 0; color: var(--text-2); font-size: 0.875rem; }
+.padded { padding: 20px; }
+.maquinas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 14px; }
+.maquina { display: flex; flex-direction: column; gap: 6px; padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface, #fff); }
+.maquinaNombre { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.maquinaNombre svg { color: var(--brand); }
+.codigo { font-family: var(--font-mono, "IBM Plex Mono", monospace); font-size: 0.75rem; color: var(--text-2); }
+.dato { color: var(--text-2); font-size: 0.8125rem; }
+.maquina button { align-self: flex-start; margin-top: 4px; }
+.desc { max-width: 360px; }
+@media (max-width: 640px) { .page { padding: 20px 16px 36px; } }

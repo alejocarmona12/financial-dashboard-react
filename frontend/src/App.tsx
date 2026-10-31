@@ -24,6 +24,9 @@ import Cobros from "./pages/Cobros";
 import Taller from "./pages/Taller";
 import Mantenimiento from "./pages/Mantenimiento";
 import Compras from "./pages/Compras";
+import Impuestos from "./pages/Impuestos";
+import PanelContador from "./pages/PanelContador";
+import PanelMantenimiento from "./pages/PanelMantenimiento";
 import { FeedbackProvider } from "./components/ui";
 import NotFound from "./pages/NotFound";
 import { clearSession, getSessionState } from "./utils/session";
@@ -81,6 +84,9 @@ function App() {
             <Route path="/gastos-combustible" element={<FuelExpenses />} />
             <Route path="/mantenimiento" element={<Mantenimiento />} />
             <Route path="/compras" element={<Compras />} />
+            <Route path="/impuestos" element={<Impuestos />} />
+            <Route path="/panel-contador" element={<PanelContador />} />
+            <Route path="/panel-mantenimiento" element={<PanelMantenimiento />} />
             <Route path="/ordenes-compra" element={<OrdenesCompra />} />
             <Route path="/importar" element={<Importar />} />
             <Route path="/ingresos" element={<FinancialRecordsPage type="income" />} />

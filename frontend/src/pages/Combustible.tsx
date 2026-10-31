@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { DollarSign, Droplets, Fuel, Gauge, Plus, RefreshCw, SearchX } from "lucide-react";
 import { obtenerCargas, crearCarga, actualizarCarga, eliminarCarga } from "../services/CombustibleService";
 import type { Combustible } from "../types/Combustible";
@@ -67,6 +68,15 @@ export default function CombustiblePage() {
     setModalCarga(true);
   };
 
+  // Enlace directo desde el panel de mantenimiento: ?nuevo=1 abre la carga.
+  const [params, setParams] = useSearchParams();
+  useEffect(() => {
+    if (!params.get("nuevo") || !editarCargas) return;
+    setCargaSeleccionada(null);
+    setModalCarga(true);
+    setParams({}, { replace: true });
+  }, [params, setParams, editarCargas]);
+
   const editar = (carga: Combustible) => {
     setOpenDetalle(false);
     setCargaSeleccionada(carga);
@@ -103,9 +113,9 @@ export default function CombustiblePage() {
   return (
     <div className={styles.page}>
       <PageHeader
-        breadcrumbs={[{ label: "Finanzas" }, { label: "Combustible" }]}
+        breadcrumbs={[{ label: importes ? "Finanzas" : "Máquinas" }, { label: "Combustible" }]}
         title="Combustible"
-        description="Cargas de combustible por equipo y operador. Cada carga se registra como gasto."
+        description={importes ? "Cargas de combustible por equipo y operador. Cada carga se registra como gasto." : "Cargas de combustible por equipo y operador."}
         actions={editarCargas ? <Button icon={<Plus size={18} />} onClick={abrirNueva}>Nueva carga</Button> : undefined}
       />
 
