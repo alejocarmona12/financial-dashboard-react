@@ -1,5 +1,24 @@
 import { Schema, model } from "mongoose";
 
+export const MEDIOS_PAGO = ["Transferencia", "Cheque", "Efectivo"] as const;
+export const TIPOS_CHEQUE = ["E-cheq", "Físico"] as const;
+// Qué pasó con cada cheque recibido. "Cambiado en financiera": se descontó y se recibió menos (el costo es gasto).
+export const ESTADOS_CHEQUE = ["En cartera", "Endosado", "Cambiado en financiera", "Depositado", "Rechazado"] as const;
+
+const chequeSchema = new Schema({
+  tipo: { type: String, enum: TIPOS_CHEQUE, default: "E-cheq" },
+  numero: { type: String, default: "", trim: true },
+  banco: { type: String, default: "", trim: true },
+  librador: { type: String, default: "", trim: true },
+  fechaPago: { type: Date, required: true }, // fecha desde la que se puede cobrar
+  importe: { type: Number, required: true, min: 0 },
+  estado: { type: String, enum: ESTADOS_CHEQUE, default: "En cartera" },
+  fechaEstado: { type: Date },
+  destino: { type: String, default: "", trim: true }, // a quién se endosó o qué financiera
+  importeRecibido: { type: Number, min: 0 }, // financiera: lo que se recibió
+  observaciones: { type: String, default: "", trim: true },
+});
+
 // Cobro = orden de pago (OP) del cliente.
 // Una OP puede pagar una o varias facturas (aplicaciones). Del bruto se descuentan
 // las retenciones (documentos Retencion, uno por certificado) y otros descuentos;
@@ -16,6 +35,9 @@ const cobroSchema = new Schema(
     fecha: { type: Date, required: true },
     fechaAcreditacion: { type: Date },
     estado: { type: String, enum: ["Pendiente", "Acreditado", "Cancelado"], default: "Pendiente" },
+    // Cómo pagó el cliente lo neto: transferencia (al banco), cheques o efectivo.
+    medioPago: { type: String, enum: MEDIOS_PAGO, default: "Transferencia" },
+    cheques: { type: [chequeSchema], default: [] },
     cuentaId: { type: Schema.Types.ObjectId, ref: "CuentaBancaria" },
     banco: { type: String, default: "", trim: true },
     importeBruto: { type: Number, required: true, min: 0 },

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { AYUDA_ENLACE_CORREO, Button, ErrorMessage, Modal, SelectField, TextAreaField, TextField, layout, useFeedback } from "../ui";
 import type { Cliente, CuentaBancaria, TipoRetencion } from "../../types/Configuracion";
-import { TIPOS_RETENCION, type Cobro, type CobroInput, type FacturaPendiente, type RetencionCobro } from "../../types/Cobro";
+import { MEDIOS_PAGO, TIPOS_CHEQUE, TIPOS_RETENCION, type Cheque, type Cobro, type CobroInput, type FacturaPendiente, type MedioPago, type RetencionCobro } from "../../types/Cobro";
 import { actualizarCobro, crearCobro } from "../../services/CobroService";
 import { claveDe } from "../../services/ConfiguracionService";
 import { getErrorMessage } from "../../utils/errors";
@@ -35,7 +35,7 @@ const num = (v: number | "" | undefined) => (v === "" || v === undefined ? 0 : N
 
 const vacio = (): CobroInput => ({
   numeroOrdenPago: "", clienteId: "", fecha: todayInputValue(), estado: "Acreditado", fechaAcreditacion: todayInputValue(),
-  cuentaId: "", aplicaciones: [], retenciones: [], otrosDescuentos: "", transferencia: "", observaciones: "", enlaceCorreo: "",
+  medioPago: "Transferencia", cheques: [], cuentaId: "", aplicaciones: [], retenciones: [], otrosDescuentos: "", transferencia: "", observaciones: "", enlaceCorreo: "",
 });
 
 const desdeCobro = (c: Cobro, clientes: Cliente[]): CobroInput => ({
@@ -44,6 +44,8 @@ const desdeCobro = (c: Cobro, clientes: Cliente[]): CobroInput => ({
   fecha: c.fecha.slice(0, 10),
   estado: c.estado,
   fechaAcreditacion: c.fechaAcreditacion ? c.fechaAcreditacion.slice(0, 10) : todayInputValue(),
+  medioPago: c.medioPago ?? "Transferencia",
+  cheques: (c.cheques ?? []).map((ch) => ({ ...ch, fechaPago: ch.fechaPago.slice(0, 10), fechaEstado: ch.fechaEstado ? ch.fechaEstado.slice(0, 10) : undefined })),
   cuentaId: c.cuentaId ?? "",
   aplicaciones: c.aplicaciones.map((a) => ({ facturaId: a.facturaId, importe: a.importe })),
   retenciones: (c.retenciones ?? []).map((r) => ({ ...r, fecha: r.fecha ? r.fecha.slice(0, 10) : undefined, facturaId: r.facturaId ?? "" })),
@@ -118,12 +120,23 @@ export default function ModalCobro({ open, cobro, facturaInicial, catalogos, onC
   const agregarRetencion = () => setForm((prev) => ({ ...prev, retenciones: [...prev.retenciones, { tipo: "IIBB", importe: "", certificado: "", facturaId: "" }] }));
   const quitarRetencion = (i: number) => setForm((prev) => ({ ...prev, retenciones: prev.retenciones.filter((_, j) => j !== i) }));
 
+  const setCheque = (i: number, cambios: Partial<Cheque>) =>
+    setForm((prev) => ({ ...prev, cheques: prev.cheques.map((c, j) => (j === i ? { ...c, ...cambios } : c)) }));
+  const agregarCheque = () =>
+    setForm((prev) => ({ ...prev, cheques: [...prev.cheques, { tipo: "E-cheq", numero: "", banco: "", librador: clienteNombre ?? "", fechaPago: prev.fecha || todayInputValue(), importe: prev.cheques.length ? "" : r2(transferencia), estado: "En cartera" }] }));
+  const quitarCheque = (i: number) => setForm((prev) => ({ ...prev, cheques: prev.cheques.filter((_, j) => j !== i) }));
+  const cambiarMedio = (medio: MedioPago) =>
+    setForm((prev) => ({ ...prev, medioPago: medio, cheques: medio === "Cheque" && !prev.cheques.length ? [{ tipo: "E-cheq", numero: "", banco: "", librador: clienteNombre ?? "", fechaPago: prev.fecha || todayInputValue(), importe: r2(transferencia), estado: "En cartera" }] : prev.cheques }));
+
   // Vista previa; el servidor vuelve a calcular y valida al guardar.
   const bruto = r2(form.aplicaciones.reduce((s, a) => s + num(a.importe), 0));
   const retenido = r2(form.retenciones.reduce((s, r) => s + num(r.importe), 0));
   const descuentos = r2(retenido + num(form.otrosDescuentos));
   const transferencia = r2(bruto - descuentos);
-  const control = form.transferencia === "" ? null : r2(num(form.transferencia) - transferencia);
+  const sumaCheques = r2(form.cheques.reduce((s, c) => s + num(c.importe), 0));
+  const control = form.medioPago === "Cheque" ? (form.cheques.length ? r2(sumaCheques - transferencia) : null) : form.transferencia === "" ? null : r2(num(form.transferencia) - transferencia);
+  const enBanco = form.medioPago === "Transferencia";
+  const netoLabel = enBanco ? "Transferencia" : form.medioPago === "Cheque" ? "Neto en cheques" : "Neto en efectivo";
 
   const opcionesRetencion = catalogos.tiposRetencion.filter((t) => t.activo);
   const facturaNumero = new Map(catalogos.facturas.map((f) => [f._id, f.numero]));
@@ -136,6 +149,8 @@ export default function ModalCobro({ open, cobro, facturaInicial, catalogos, onC
     if (!form.fecha) nuevos.fecha = "Fecha de pago: completá este dato.";
     if (form.estado === "Acreditado" && !form.fechaAcreditacion) nuevos.fechaAcreditacion = "Fecha de acreditación: completá este dato.";
     if (bruto <= 0) nuevos.aplicaciones = "Elegí al menos una factura e indicá cuánto paga de cada una.";
+    if (form.medioPago === "Cheque" && (!form.cheques.length || form.cheques.some((c) => num(c.importe) <= 0 || !c.fechaPago))) nuevos.aplicaciones = nuevos.aplicaciones ?? "Completá el importe y la fecha de pago de cada cheque.";
+    if (form.medioPago === "Cheque" && form.cheques.length && Math.abs(sumaCheques - transferencia) > 0.009) nuevos.aplicaciones = nuevos.aplicaciones ?? `Los cheques suman ${formatMoney(sumaCheques, 2)} y el neto es ${formatMoney(transferencia, 2)}.`;
     setErrores(nuevos);
     if (Object.values(nuevos).some(Boolean)) {
       focusFirstError(FORM_ID);
@@ -161,7 +176,7 @@ export default function ModalCobro({ open, cobro, facturaInicial, catalogos, onC
       locked={guardando}
       dirty={snapshot !== "" && JSON.stringify(form) !== snapshot}
       title={cobro ? `Orden de pago ${cobro.numeroOrdenPago}` : "Registrar orden de pago"}
-      description="Lo que pagó el cliente: facturas que cancela, retenciones y transferencia al banco."
+      description="Lo que pagó el cliente: facturas que cancela, retenciones, y cómo pagó el neto (transferencia, cheques o efectivo)."
       onClose={onClose}
       footer={(requestClose) => (
         <>
@@ -180,18 +195,23 @@ export default function ModalCobro({ open, cobro, facturaInicial, catalogos, onC
             {catalogos.clientes.filter((c) => c.activo || c._id === form.clienteId).map((c) => <option key={c._id} value={c._id}>{c.nombre}</option>)}
           </SelectField>
           <TextField label="Fecha de pago" type="date" required value={form.fecha} error={errores.fecha} onChange={(e) => set("fecha", e.target.value)} />
+          <SelectField label="Medio de pago" value={form.medioPago} onChange={(e) => cambiarMedio(e.target.value as MedioPago)}>
+            {MEDIOS_PAGO.map((m) => <option key={m} value={m}>{m === "Cheque" ? "Cheques (e-cheq o físicos)" : m}</option>)}
+          </SelectField>
           <SelectField label="Estado" value={form.estado} onChange={(e) => set("estado", e.target.value as CobroInput["estado"])}>
-            <option value="Acreditado">Acreditado en banco</option>
-            <option value="Pendiente">Pendiente de acreditación</option>
+            <option value="Acreditado">{enBanco ? "Acreditado en banco" : "Recibido"}</option>
+            <option value="Pendiente">{enBanco ? "Pendiente de acreditación" : "Pendiente de recibir"}</option>
             <option value="Cancelado">Cancelado</option>
           </SelectField>
           {form.estado === "Acreditado" && (
-            <TextField label="Fecha de acreditación" type="date" required value={form.fechaAcreditacion} error={errores.fechaAcreditacion} onChange={(e) => set("fechaAcreditacion", e.target.value)} />
+            <TextField label={enBanco ? "Fecha de acreditación" : "Fecha en que se recibió"} type="date" required value={form.fechaAcreditacion} error={errores.fechaAcreditacion} onChange={(e) => set("fechaAcreditacion", e.target.value)} />
           )}
-          <SelectField label="Cuenta bancaria" value={form.cuentaId} onChange={(e) => set("cuentaId", e.target.value)}>
-            <option value="">Sin especificar</option>
-            {catalogos.cuentas.filter((c) => c.activo || c._id === form.cuentaId).map((c) => <option key={c._id} value={c._id}>{c.banco} {c.numero}</option>)}
-          </SelectField>
+          {enBanco && (
+            <SelectField label="Cuenta bancaria" value={form.cuentaId} onChange={(e) => set("cuentaId", e.target.value)}>
+              <option value="">Sin especificar</option>
+              {catalogos.cuentas.filter((c) => c.activo || c._id === form.cuentaId).map((c) => <option key={c._id} value={c._id}>{c.banco} {c.numero}</option>)}
+            </SelectField>
+          )}
         </div>
 
         <fieldset className={styles.bloque} aria-describedby={errores.aplicaciones ? "err-aplicaciones" : undefined}>
@@ -269,9 +289,33 @@ export default function ModalCobro({ open, cobro, facturaInicial, catalogos, onC
           <div><Button variant="secondary" size="sm" icon={<Plus size={16} />} onClick={agregarRetencion}>Agregar retención</Button></div>
         </fieldset>
 
+        {form.medioPago === "Cheque" && (
+          <fieldset className={styles.bloque}>
+            <legend>Cheques recibidos</legend>
+            {form.cheques.map((c, i) => (
+              <div key={c._id ?? i} className={styles.cheque}>
+                <SelectField label="Tipo" value={c.tipo} onChange={(e) => setCheque(i, { tipo: e.target.value as Cheque["tipo"] })}>
+                  {TIPOS_CHEQUE.map((t) => <option key={t} value={t}>{t}</option>)}
+                </SelectField>
+                <TextField label="Número" value={c.numero} onChange={(e) => setCheque(i, { numero: e.target.value })} />
+                <TextField label="Banco" value={c.banco} placeholder="Galicia, Nación…" onChange={(e) => setCheque(i, { banco: e.target.value })} />
+                <TextField label="Librador" value={c.librador} hint="Quién firma el cheque." onChange={(e) => setCheque(i, { librador: e.target.value })} />
+                <TextField label="Fecha de pago" type="date" required value={c.fechaPago} onChange={(e) => setCheque(i, { fechaPago: e.target.value })} />
+                <TextField label="Importe" type="number" min="0" step="0.01" inputMode="decimal" required value={c.importe === "" ? "" : String(c.importe)} onChange={(e) => setCheque(i, { importe: e.target.value === "" ? "" : Number(e.target.value) })} />
+                <div className={styles.chequeEstado}>
+                  <small>{c.estado}{c.destino ? ` · ${c.destino}` : ""}</small>
+                  <Button variant="ghost" size="sm" iconOnly icon={<Trash2 size={16} />} aria-label={`Quitar cheque ${i + 1}`} title="Quitar" onClick={() => quitarCheque(i)} />
+                </div>
+              </div>
+            ))}
+            <div><Button variant="secondary" size="sm" icon={<Plus size={16} />} onClick={agregarCheque}>Agregar cheque</Button></div>
+            <p className={styles.muted}>Después, en la pestaña Cheques, marcás si lo endosaste, lo cambiaste en una financiera o lo depositaste.</p>
+          </fieldset>
+        )}
+
         <div className={layout.formGrid}>
           <TextField label="Otros descuentos" type="number" min="0" step="0.01" inputMode="decimal" value={form.otrosDescuentos === "" ? "" : String(form.otrosDescuentos)} onChange={(e) => set("otrosDescuentos", e.target.value === "" ? "" : Number(e.target.value))} />
-          <TextField
+          {enBanco && <TextField
             label="Transferencia según el banco"
             type="number"
             min="0"
@@ -280,13 +324,13 @@ export default function ModalCobro({ open, cobro, facturaInicial, catalogos, onC
             hint="Opcional: para controlar que bruto − descuentos dé lo que entró."
             value={form.transferencia === "" ? "" : String(form.transferencia)}
             onChange={(e) => set("transferencia", e.target.value === "" ? "" : Number(e.target.value))}
-          />
+          />}
         </div>
 
         <div className={styles.totales} aria-live="polite">
           <div><span>Bruto</span><strong>{formatMoney(bruto, 2)}</strong></div>
           <div><span>Retenciones y descuentos</span><strong>− {formatMoney(descuentos, 2)}</strong></div>
-          <div className={styles.destacado}><span>Transferencia</span><strong className={transferencia < 0 ? styles.negativo : undefined}>{formatMoney(transferencia, 2)}</strong></div>
+          <div className={styles.destacado}><span>{netoLabel}</span><strong className={transferencia < 0 ? styles.negativo : undefined}>{formatMoney(transferencia, 2)}</strong></div>
           {control !== null && (
             <div><span>Control</span><strong className={Math.abs(control) > 0.009 ? styles.negativo : styles.ok}>{Math.abs(control) > 0.009 ? `Diferencia ${formatMoney(control, 2)}` : "$ 0,00 ✓"}</strong></div>
           )}

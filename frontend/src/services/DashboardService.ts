@@ -118,6 +118,10 @@ export type CajaBanco =
       mesesSinDatos: number[];
       saldosIncompletos: boolean;
       cobrosSinOrden: { cantidad: number; importe: number };
+      /** Cobrado en efectivo en el período (no pasa por el banco). */
+      efectivoCobrado: { importe: number; cantidad: number };
+      /** Cheques recibidos que todavía no se usaron (endosar, cambiar o depositar). */
+      chequesEnCartera: { importe: number; cantidad: number };
     };
 
 export const obtenerCajaBanco = async (anio: number, mes?: number) =>

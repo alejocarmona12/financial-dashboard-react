@@ -118,7 +118,8 @@ export const syncCobroMovement = async (cobro: {
   netoCobrado: number;
   estado: string;
 }) => {
-  if (cobro.estado !== "Acreditado" || !cobro.fechaAcreditacion) {
+  // Sin acreditar, o sin plata (una nota de crédito aplicada a la factura): no hay ingreso.
+  if (cobro.estado !== "Acreditado" || !cobro.fechaAcreditacion || cobro.netoCobrado <= 0) {
     await deleteSourceMovement("cobro", cobro._id, cobro.userId);
     return;
   }

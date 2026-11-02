@@ -223,8 +223,26 @@ export const vincularMovimientos = async (userId: Types.ObjectId, desde: Date, h
   const creditos = await MovimientoBancario.find({ userId, categoria: "cobro", cobroId: { $exists: false }, fecha: { $gte: desde, $lte: hasta } });
   if (creditos.length) {
     const tomados = new Set((await MovimientoBancario.find({ userId, cobroId: { $exists: true } }).select("cobroId").lean()).map((m) => String(m.cobroId)));
-    const cobros = await Cobro.find({ userId, estado: "Acreditado", fechaAcreditacion: { $gte: new Date(desde.getTime() - 7 * DIA), $lte: new Date(hasta.getTime() + 7 * DIA) } }).select("netoCobrado fechaAcreditacion").lean<Array<{ _id: Types.ObjectId; netoCobrado: number; fechaAcreditacion: Date }>>();
-    for (const mov of creditos) {
+    const cobros = await Cobro.find({ userId, estado: "Acreditado", medioPago: { $nin: ["Cheque", "Efectivo"] }, fechaAcreditacion: { $gte: new Date(desde.getTime() - 7 * DIA), $lte: new Date(hasta.getTime() + 7 * DIA) } }).select("netoCobrado fechaAcreditacion").lean<Array<{ _id: Types.ObjectId; netoCobrado: number; fechaAcreditacion: Date }>>();
+    // Cheques depositados: un crédito del banco por el importe de un cheque en cartera (fecha cercana a la de pago).
+    const conCheques = await Cobro.find({ userId, medioPago: "Cheque", "cheques.estado": "En cartera" });
+    for (const mov of creditos.filter((m) => /CHEQUE|ECHEQ/i.test(m.concepto))) {
+      for (const c of conCheques) {
+        const ch = (c.cheques as unknown as Array<{ importe: number; fechaPago: Date; estado: string; fechaEstado?: Date }>).find(
+          (x) => x.estado === "En cartera" && Math.abs(x.importe - mov.importe) <= 0.01 && mov.fecha.getTime() >= x.fechaPago.getTime() - 10 * DIA && mov.fecha.getTime() <= x.fechaPago.getTime() + 60 * DIA
+        );
+        if (!ch) continue;
+        ch.estado = "Depositado";
+        ch.fechaEstado = mov.fecha;
+        c.markModified("cheques");
+        await c.save();
+        mov.cobroId = c._id as Types.ObjectId;
+        await mov.save();
+        cobrosVinculados++;
+        break;
+      }
+    }
+    for (const mov of creditos.filter((m) => !m.cobroId)) {
       const candidato = cobros
         .filter((c) => !tomados.has(String(c._id)) && Math.abs(c.netoCobrado - mov.importe) <= 0.01 && Math.abs(c.fechaAcreditacion.getTime() - mov.fecha.getTime()) <= 7 * DIA)
         .sort((a, b) => Math.abs(a.fechaAcreditacion.getTime() - mov.fecha.getTime()) - Math.abs(b.fechaAcreditacion.getTime() - mov.fecha.getTime()))[0];
@@ -444,5 +462,26 @@ export const cajaBanco = async (userIdRaw: string, anio: number, mes?: number) =
     mesesSinDatos,
     saldosIncompletos,
     cobrosSinOrden: { cantidad: cobrosSinOrden.length, importe: round2(cobrosSinOrden.reduce((s, m) => s + m.importe, 0)) },
+    ...(await fueraDelBanco(userId, desde, hasta)),
+  };
+};
+
+/** Lo cobrado que no pasa por el banco: efectivo del período y cheques que siguen en cartera. */
+export const fueraDelBanco = async (userId: Types.ObjectId, desde: string, hasta: string) => {
+  const [efectivo, cartera] = await Promise.all([
+    Cobro.aggregate<{ _id: null; importe: number; cantidad: number }>([
+      { $match: { userId, medioPago: "Efectivo", estado: "Acreditado", fechaAcreditacion: { $gte: inicioDia(desde), $lt: inicioDia(hasta) } } },
+      { $group: { _id: null, importe: { $sum: "$netoCobrado" }, cantidad: { $sum: 1 } } },
+    ]),
+    Cobro.aggregate<{ _id: null; importe: number; cantidad: number }>([
+      { $match: { userId, medioPago: "Cheque", estado: { $ne: "Cancelado" } } },
+      { $unwind: "$cheques" },
+      { $match: { "cheques.estado": "En cartera" } },
+      { $group: { _id: null, importe: { $sum: "$cheques.importe" }, cantidad: { $sum: 1 } } },
+    ]),
+  ]);
+  return {
+    efectivoCobrado: { importe: round2(efectivo[0]?.importe ?? 0), cantidad: efectivo[0]?.cantidad ?? 0 },
+    chequesEnCartera: { importe: round2(cartera[0]?.importe ?? 0), cantidad: cartera[0]?.cantidad ?? 0 },
   };
 };

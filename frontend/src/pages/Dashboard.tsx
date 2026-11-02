@@ -276,6 +276,13 @@ function CajaPanel({ data, caja, label, mes }: { data: DashboardSummary; caja: C
         />
         {pendiente}
       </section>
+      {(caja.efectivoCobrado.importe > 0 || caja.chequesEnCartera.importe > 0) && (
+        <p className={styles.fueraBanco}>
+          Fuera del banco:
+          {caja.efectivoCobrado.importe > 0 && <span> cobrado en efectivo en {label} <strong>{formatMoney(caja.efectivoCobrado.importe)}</strong>{caja.chequesEnCartera.importe > 0 ? " ·" : ""}</span>}
+          {caja.chequesEnCartera.importe > 0 && <span> cheques en cartera <Link to="/cobros?seccion=cheques"><strong>{formatMoney(caja.chequesEnCartera.importe)}</strong> ({caja.chequesEnCartera.cantidad})</Link></span>}
+        </p>
+      )}
     </>
   );
 }

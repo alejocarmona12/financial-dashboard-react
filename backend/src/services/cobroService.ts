@@ -1,10 +1,12 @@
 import { Types } from "mongoose";
-import Cobro from "../Models/Cobro";
+import Cobro, { ESTADOS_CHEQUE, MEDIOS_PAGO, TIPOS_CHEQUE } from "../Models/Cobro";
 import Factura from "../Models/Factura";
 import Orden from "../Models/Orden";
 import Retencion, { TIPOS_RETENCION } from "../Models/Retencion";
+import MovimientoBancario from "../Models/MovimientoBancario";
 import { Cliente, CuentaBancaria, Empresa, PLAZO_COBRO_PREDETERMINADO, TipoRetencion } from "../Models/catalogos";
 import { deleteSourceMovement, syncCobroMovement } from "./financialMovementService";
+import { vincularMovimientos } from "./resumenBancoService";
 import { DatosInvalidosError, enlaceOpcional, fecha, importe, opcion, round2, texto, textoOpcional } from "../utils/validation";
 
 // ======================================================================
@@ -183,6 +185,54 @@ const CAMPO_POR_TIPO: Record<(typeof TIPOS_RETENCION)[number], "iibb" | "gananci
  * datos: numeroOrdenPago, fecha, estado, fechaAcreditacion, cuentaId, clienteId/cliente,
  *        importeBruto, aplicaciones[{facturaId, importe}], retenciones[RetencionInput], otrosDescuentos, observaciones.
  */
+/** Cheques del cobro. Los que ya existían conservan su _id (y con él su historial). */
+const validarCheques = (valor: unknown) => {
+  const lista = Array.isArray(valor) ? (valor as Datos[]) : [];
+  return lista.map((c, i) => {
+    const n = `Cheque ${i + 1}`;
+    const estado = opcion(c.estado ?? "En cartera", ESTADOS_CHEQUE, `${n}: estado`);
+    const importeCheque = importe(c.importe, `${n}: importe`);
+    const importeRecibido = c.importeRecibido === undefined || c.importeRecibido === null || c.importeRecibido === "" ? undefined : importe(c.importeRecibido, `${n}: importe recibido`, { mayorACero: false });
+    if (importeRecibido !== undefined && importeRecibido > importeCheque + TOLERANCIA) throw new DatosInvalidosError(`${n}: lo recibido no puede ser mayor que el cheque.`);
+    return {
+      ...(c._id && Types.ObjectId.isValid(String(c._id)) ? { _id: new Types.ObjectId(String(c._id)) } : {}),
+      tipo: opcion(c.tipo ?? "E-cheq", TIPOS_CHEQUE, `${n}: tipo`),
+      numero: textoOpcional(c.numero, `${n}: número`, { max: 40 }),
+      banco: textoOpcional(c.banco, `${n}: banco`, { max: 80 }),
+      librador: textoOpcional(c.librador, `${n}: librador`, { max: 120 }),
+      fechaPago: fecha(c.fechaPago, `${n}: fecha de pago`),
+      importe: importeCheque,
+      estado,
+      fechaEstado: c.fechaEstado ? fecha(c.fechaEstado, `${n}: fecha`) : undefined,
+      destino: textoOpcional(c.destino, `${n}: destino`, { max: 120 }),
+      importeRecibido,
+      observaciones: textoOpcional(c.observaciones, `${n}: observaciones`),
+    };
+  });
+};
+
+/** Cambia el estado de un cheque (endosar, cambiar en financiera, depositar, rechazar o volver a cartera). */
+export const actualizarCheque = async (userIdRaw: string, cobroId: string, chequeId: string, datos: Datos) => {
+  const userId = new Types.ObjectId(userIdRaw);
+  const cobro = await Cobro.findOne({ _id: cobroId, userId });
+  if (!cobro) throw new DatosInvalidosError("No se encontró el cobro.");
+  const cheque = (cobro.cheques as unknown as Array<Datos & { _id: Id; importe: number }>).find((c) => String(c._id) === chequeId);
+  if (!cheque) throw new DatosInvalidosError("No se encontró el cheque.");
+  const estado = opcion(datos.estado, ESTADOS_CHEQUE, "El estado");
+  const fechaEstado = estado === "En cartera" ? undefined : fecha(datos.fechaEstado, "La fecha");
+  const destino = textoOpcional(datos.destino, "El destino", { max: 120 });
+  if (estado === "Endosado" && !destino) throw new DatosInvalidosError("Indicá a quién se endosó el cheque.");
+  let importeRecibido: number | undefined;
+  if (estado === "Cambiado en financiera") {
+    importeRecibido = importe(datos.importeRecibido, "Importe recibido");
+    if (importeRecibido > cheque.importe + TOLERANCIA) throw new DatosInvalidosError("Lo recibido no puede ser mayor que el cheque.");
+  }
+  Object.assign(cheque, { estado, fechaEstado, destino: estado === "Endosado" || estado === "Cambiado en financiera" ? destino : "", importeRecibido, observaciones: textoOpcional(datos.observaciones, "Las observaciones") ?? cheque.observaciones });
+  cobro.markModified("cheques");
+  await cobro.save();
+  return cobro;
+};
+
 export const guardarCobro = async (userIdRaw: string, datos: Datos, cobroId?: string) => {
   const userId = new Types.ObjectId(userIdRaw);
   const existente = cobroId ? await Cobro.findOne({ _id: cobroId, userId }) : null;
@@ -196,9 +246,11 @@ export const guardarCobro = async (userIdRaw: string, datos: Datos, cobroId?: st
   const importeBruto = importe(datos.importeBruto, "Importe bruto");
   const otrosDescuentos = datos.otrosDescuentos === undefined || datos.otrosDescuentos === "" ? 0 : importe(datos.otrosDescuentos, "Otros descuentos", { mayorACero: false });
 
-  // Cuenta bancaria (opcional) del catálogo.
-  const cuentaId = idOpcional(datos.cuentaId, "La cuenta bancaria");
-  let banco = textoOpcional(datos.banco, "El banco", { max: 120 });
+  const medioPago = opcion(datos.medioPago ?? "Transferencia", MEDIOS_PAGO, "El medio de pago");
+
+  // Cuenta bancaria (opcional) del catálogo. Solo para transferencias.
+  const cuentaId = medioPago === "Transferencia" ? idOpcional(datos.cuentaId, "La cuenta bancaria") : undefined;
+  let banco = medioPago === "Transferencia" ? textoOpcional(datos.banco, "El banco", { max: 120 }) : "";
   if (cuentaId) {
     const cuenta = await CuentaBancaria.findOne({ _id: cuentaId, userId }).lean<{ banco: string; numero: string }>();
     if (!cuenta) throw new DatosInvalidosError("La cuenta bancaria no existe.");
@@ -265,6 +317,15 @@ export const guardarCobro = async (userIdRaw: string, datos: Datos, cobroId?: st
   const netoCobrado = round2(importeBruto - totalDescuentos);
   if (netoCobrado < 0) throw new DatosInvalidosError("Las retenciones y descuentos superan el bruto de la orden de pago.");
 
+  // Cheques: la suma tiene que dar el neto. Se conserva el estado de cada uno (endosado, depositado…).
+  const cheques = medioPago === "Cheque" ? validarCheques(datos.cheques) : [];
+  if (medioPago === "Cheque") {
+    if (!cheques.length) throw new DatosInvalidosError("Cargá al menos un cheque.");
+    const sumaCheques = round2(cheques.reduce((s, c) => s + c.importe, 0));
+    if (Math.abs(sumaCheques - netoCobrado) > TOLERANCIA)
+      throw new DatosInvalidosError(`Los cheques suman ${sumaCheques.toLocaleString("es-AR", { style: "currency", currency: "ARS" })} y el neto a cobrar es ${netoCobrado.toLocaleString("es-AR", { style: "currency", currency: "ARS" })}. Revisá los importes.`);
+  }
+
   // Si se informó la transferencia real, tiene que coincidir (control = 0, como en la planilla).
   if (datos.transferencia !== undefined && datos.transferencia !== null && datos.transferencia !== "") {
     const informada = importe(datos.transferencia, "Transferencia", { mayorACero: false });
@@ -273,7 +334,7 @@ export const guardarCobro = async (userIdRaw: string, datos: Datos, cobroId?: st
   }
 
   const campos = {
-    numeroOrdenPago, cliente, clienteId, fecha: fechaPago, fechaAcreditacion, estado, cuentaId, banco, importeBruto,
+    numeroOrdenPago, cliente, clienteId, fecha: fechaPago, fechaAcreditacion, estado, medioPago, cheques, cuentaId, banco, importeBruto,
     aplicaciones, ...porTipo, otrosDescuentos, totalDescuentos, netoCobrado,
     observaciones: textoOpcional(datos.observaciones, "Las observaciones"),
     enlaceCorreo: enlaceOpcional(datos.enlaceCorreo, "Link al correo"),
@@ -299,6 +360,11 @@ export const guardarCobro = async (userIdRaw: string, datos: Datos, cobroId?: st
 
   await syncCobroMovement(cobro);
   await recalcularFacturas([...facturasAntes, ...aplicaciones.map((a) => a.facturaId)], userId);
+  // Si la transferencia ya está importada del banco, queda cruzada con este cobro.
+  if (cobro.estado === "Acreditado" && cobro.fechaAcreditacion && cobro.netoCobrado > 0) {
+    const dia = 86400000;
+    await vincularMovimientos(userId, new Date(cobro.fechaAcreditacion.getTime() - 7 * dia), new Date(cobro.fechaAcreditacion.getTime() + 7 * dia));
+  }
   return cobro;
 };
 
@@ -307,6 +373,7 @@ export const eliminarCobro = async (userIdRaw: string, cobroId: string) => {
   const cobro = await Cobro.findOneAndDelete({ _id: cobroId, userId });
   if (!cobro) return null;
   await Retencion.deleteMany({ userId, cobroId: cobro._id });
+  await MovimientoBancario.updateMany({ userId, cobroId: cobro._id }, { $unset: { cobroId: 1 } });
   await deleteSourceMovement("cobro", cobro._id, userId);
   await recalcularFacturas(aplicacionesDe(cobro).map((a) => a.facturaId), userId);
   return cobro;

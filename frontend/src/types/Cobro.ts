@@ -1,4 +1,36 @@
 export type EstadoCobro = "Pendiente" | "Acreditado" | "Cancelado";
+export const MEDIOS_PAGO = ["Transferencia", "Cheque", "Efectivo"] as const;
+export type MedioPago = (typeof MEDIOS_PAGO)[number];
+export const TIPOS_CHEQUE = ["E-cheq", "Físico"] as const;
+export const ESTADOS_CHEQUE = ["En cartera", "Endosado", "Cambiado en financiera", "Depositado", "Rechazado"] as const;
+export type EstadoCheque = (typeof ESTADOS_CHEQUE)[number];
+
+/** Cheque recibido en un cobro. */
+export interface Cheque {
+  _id?: string;
+  tipo: (typeof TIPOS_CHEQUE)[number];
+  numero: string;
+  banco: string;
+  librador: string;
+  fechaPago: string;
+  importe: number | "";
+  estado: EstadoCheque;
+  fechaEstado?: string;
+  destino?: string;
+  importeRecibido?: number;
+  observaciones?: string;
+}
+
+/** Cheque en la lista de cheques (con los datos de su cobro). */
+export interface ChequeListado extends Omit<Cheque, "importe"> {
+  _id: string;
+  importe: number;
+  cobroId: string;
+  numeroOrdenPago: string;
+  cliente: string;
+  fechaCobro: string;
+  facturas: string[];
+}
 export const TIPOS_RETENCION = ["IVA", "Ganancias", "IIBB", "SUSS", "Otros"] as const;
 export type TipoRetencionImpuesto = (typeof TIPOS_RETENCION)[number];
 
@@ -27,6 +59,8 @@ export interface Cobro {
   fecha: string;
   fechaAcreditacion?: string;
   estado: EstadoCobro;
+  medioPago?: MedioPago;
+  cheques?: Cheque[];
   cuentaId?: string;
   banco?: string;
   importeBruto: number;
@@ -85,6 +119,8 @@ export interface CobroInput {
   fecha: string;
   estado: EstadoCobro;
   fechaAcreditacion: string;
+  medioPago: MedioPago;
+  cheques: Cheque[];
   cuentaId: string;
   aplicaciones: Array<{ facturaId: string; importe: number | "" }>;
   retenciones: RetencionCobro[];

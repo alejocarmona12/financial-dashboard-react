@@ -1,5 +1,5 @@
 import api from "./Api";
-import type { Cobro, CobroInput, FacturaInput, FacturaPendiente, ResumenCobros, RetencionListado } from "../types/Cobro";
+import type { ChequeListado, Cobro, CobroInput, EstadoCheque, FacturaInput, FacturaPendiente, ResumenCobros, RetencionListado } from "../types/Cobro";
 
 const limpiar = (params: Record<string, string | undefined>) =>
   Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== ""));
@@ -23,6 +23,8 @@ const payloadCobro = (d: CobroInput) => {
     aplicaciones,
     retenciones: d.retenciones.filter((r) => r.importe !== "" && Number(r.importe) > 0),
     fechaAcreditacion: d.estado === "Acreditado" ? d.fechaAcreditacion : "",
+    cuentaId: d.medioPago === "Transferencia" ? d.cuentaId : "",
+    cheques: d.medioPago === "Cheque" ? d.cheques : [],
   };
 };
 
@@ -38,3 +40,9 @@ const payloadFactura = (d: FacturaInput) => ({
 export const crearFactura = async (d: FacturaInput) => (await api.post("/facturas", payloadFactura(d))).data;
 export const actualizarFactura = async (id: string, d: FacturaInput) => (await api.put(`/facturas/${id}`, payloadFactura(d))).data;
 export const eliminarFactura = async (id: string) => api.delete(`/facturas/${id}`);
+
+export const listarCheques = async () => (await api.get<ChequeListado[]>("/cobros/cheques")).data;
+
+/** Cambia el estado de un cheque: endosado, cambiado en financiera, depositado, rechazado o en cartera. */
+export const actualizarCheque = async (cobroId: string, chequeId: string, datos: { estado: EstadoCheque; fechaEstado?: string; destino?: string; importeRecibido?: number | ""; observaciones?: string }) =>
+  (await api.put(`/cobros/${cobroId}/cheques/${chequeId}`, datos)).data;

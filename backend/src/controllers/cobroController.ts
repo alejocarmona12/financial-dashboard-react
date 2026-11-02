@@ -6,7 +6,7 @@ import Retencion from "../Models/Retencion";
 import { protect, AuthRequest } from "../middleware/authMiddleware";
 import { responderErrorGuardado } from "../utils/httpErrors";
 import { fecha, round2, validarIdParam } from "../utils/validation";
-import { aplicacionesDe, cobroComoDatos, eliminarCobro, guardarCobro, obtenerPlazoCobro, vencimientoCobro } from "../services/cobroService";
+import { actualizarCheque, aplicacionesDe, cobroComoDatos, eliminarCobro, guardarCobro, obtenerPlazoCobro, vencimientoCobro } from "../services/cobroService";
 
 // /api/cobros — órdenes de pago, facturas pendientes y retenciones (saldo a favor).
 type Datos = Record<string, unknown>;
@@ -119,6 +119,31 @@ router.get("/", async (req: AuthRequest, res: Response) => {
     });
   } catch (error) {
     responderErrorGuardado(res, error, "No se pudieron obtener los cobros.");
+  }
+});
+
+// Cheques recibidos (de todos los cobros), con su estado: en cartera, endosados, cambiados, depositados…
+router.get("/cheques", async (req: AuthRequest, res: Response) => {
+  try {
+    const cobros = await Cobro.find({ userId: req.userId, medioPago: "Cheque", estado: { $ne: "Cancelado" } }).select("numeroOrdenPago cliente fecha cheques aplicaciones").lean();
+    const facturas = await Factura.find({ userId: req.userId, _id: { $in: cobros.flatMap((c) => (c.aplicaciones ?? []).map((a) => a.facturaId)) } }).select("numero").lean();
+    const numero = new Map(facturas.map((f) => [String(f._id), f.numero]));
+    const cheques = cobros.flatMap((c) =>
+      (c.cheques ?? []).map((ch) => ({ ...ch, cobroId: String(c._id), numeroOrdenPago: c.numeroOrdenPago, cliente: c.cliente, fechaCobro: c.fecha, facturas: (c.aplicaciones ?? []).map((a) => numero.get(String(a.facturaId)) ?? "") }))
+    );
+    res.json(cheques.sort((a, b) => new Date(a.fechaPago).getTime() - new Date(b.fechaPago).getTime()));
+  } catch (error) {
+    responderErrorGuardado(res, error, "No se pudieron obtener los cheques.");
+  }
+});
+
+router.put("/:id/cheques/:chequeId", async (req: AuthRequest, res: Response) => {
+  try {
+    if (!Types.ObjectId.isValid(String(req.params.chequeId))) return res.status(404).json({ message: "No se encontró el cheque." });
+    const cobro = await actualizarCheque(req.userId!, String(req.params.id), String(req.params.chequeId), req.body ?? {});
+    res.json(cobro);
+  } catch (error) {
+    responderErrorGuardado(res, error, "No se pudo actualizar el cheque.");
   }
 });
 

@@ -4,6 +4,7 @@ import { Banknote, Clock, Pencil, Plus, ReceiptText, RefreshCw, Scale, Trash2, W
 import { Button, Card, EmptyState, EnlaceCorreo, ErrorMessage, KpiCard, PageHeader, Skeleton, StatusBadge, Table, Tabs, cell, useFeedback } from "../components/ui";
 import ModalCobro, { type CatalogosCobro } from "../components/cobros/ModalCobro";
 import ModalFacturaCobro, { type FacturaEditable } from "../components/cobros/ModalFacturaCobro";
+import ChequesSeccion from "../components/cobros/ChequesSeccion";
 import styles from "../components/cobros/Cobros.module.css";
 import type { Cobro, FacturaPendiente, ResumenCobros, RetencionListado } from "../types/Cobro";
 import type { Cliente, CuentaBancaria, TipoRetencion } from "../types/Configuracion";
@@ -15,11 +16,12 @@ import { obtenerOrdenes } from "../services/OrdenService";
 import { getErrorMessage } from "../utils/errors";
 import { formatDate, formatMoney, todayInputValue } from "../utils/format";
 
-type Seccion = "ops" | "facturas" | "retenciones";
+type Seccion = "ops" | "facturas" | "retenciones" | "cheques";
 const SECCIONES: Array<{ id: Seccion; label: string }> = [
   { id: "ops", label: "Órdenes de pago" },
   { id: "facturas", label: "Facturas" },
   { id: "retenciones", label: "Retenciones a favor" },
+  { id: "cheques", label: "Cheques" },
 ];
 const inicioDeAnio = () => `${todayInputValue().slice(0, 4)}-01-01`;
 
@@ -168,7 +170,7 @@ export default function Cobros() {
       <PageHeader
         breadcrumbs={[{ label: "Facturación y cobranza" }, { label: "Cobros" }]}
         title="Cobros"
-        description="Órdenes de pago de los clientes: qué facturas pagan, qué se retuvo y cuánto entró al banco. El ingreso es solo la transferencia acreditada."
+        description="Órdenes de pago de los clientes: qué facturas pagan, qué se retuvo y cómo pagaron el neto (transferencia, cheques o efectivo)."
         actions={
           <>
             <Button variant="secondary" icon={<ReceiptText size={18} />} onClick={() => setModalFactura({ open: true, factura: null })}>Cargar factura</Button>
@@ -180,13 +182,13 @@ export default function Cobros() {
       {resumen && (
         <section className={styles.kpis} aria-label="Resumen de cobranza">
           <KpiCard label="Pendiente de cobro" value={formatMoney(pendienteCobro)} detail={vencidas.length ? `${vencidas.length} ${vencidas.length === 1 ? "factura vencida" : "facturas vencidas"} · ${formatMoney(vencidas.reduce((s, f) => s + f.saldo, 0))}` : `${facturasConSaldo} ${facturasConSaldo === 1 ? "factura con saldo" : "facturas con saldo"}, ninguna vencida`} tone={vencidas.length ? "negative" : pendienteCobro > 0 ? "warning" : "positive"} icon={<Wallet size={16} />} />
-          <KpiCard label="Transferido al banco" value={formatMoney(resumen.acreditado)} detail="Acreditado en el período" tone="positive" icon={<Banknote size={16} />} />
+          <KpiCard label="Cobrado neto" value={formatMoney(resumen.acreditado)} detail="Transferencias, cheques y efectivo del período" tone="positive" icon={<Banknote size={16} />} />
           <KpiCard label="Retenciones a favor" value={formatMoney(retenciones.total)} detail="En el período · no son gasto" tone="info" icon={<Scale size={16} />} />
           <KpiCard label="Sin acreditar" value={resumen.pendientesAcreditar} detail={resumen.pendientesAcreditar ? `${formatMoney(resumen.netoPendiente)} por entrar` : "Todo acreditado"} tone={resumen.pendientesAcreditar ? "warning" : "neutral"} icon={<Clock size={16} />} />
         </section>
       )}
 
-      <Tabs<Seccion> label="Secciones de cobros" tabs={SECCIONES.map((s) => ({ ...s, count: s.id === "ops" ? cobros.length : s.id === "facturas" ? facturas.length : retenciones.lista.length }))} active={seccion} onChange={cambiarSeccion} />
+      <Tabs<Seccion> label="Secciones de cobros" tabs={SECCIONES.map((s) => ({ ...s, count: s.id === "ops" ? cobros.length : s.id === "facturas" ? facturas.length : s.id === "retenciones" ? retenciones.lista.length : undefined }))} active={seccion} onChange={cambiarSeccion} />
 
       {loading && !resumen ? (
         <Card><Skeleton lines={6} label="Cargando cobros…" /></Card>
@@ -209,7 +211,7 @@ export default function Cobros() {
             <Table
               caption="Órdenes de pago"
               minWidth={860}
-              columns={[{ label: "Orden de pago" }, { label: "Facturas" }, { label: "Bruto", align: "right" }, { label: "Retenciones", align: "right" }, { label: "Transferencia", align: "right" }, { label: "Estado" }, { label: "Acciones", srOnly: true }]}
+              columns={[{ label: "Orden de pago" }, { label: "Facturas" }, { label: "Bruto", align: "right" }, { label: "Retenciones", align: "right" }, { label: "Neto cobrado", align: "right" }, { label: "Estado" }, { label: "Acciones", srOnly: true }]}
             >
               {cobros.map((c) => (
                 <tr key={c._id}>
@@ -222,10 +224,10 @@ export default function Cobros() {
                   <td data-label="Facturas"><span className={styles.mono}>{c.aplicaciones.map((a) => a.facturaNumero || "—").join(" + ")}</span></td>
                   <td data-label="Bruto" className={cell.right}>{formatMoney(c.importeBruto, 2)}</td>
                   <td data-label="Retenciones" className={cell.right}>{formatMoney(c.totalDescuentos, 2)}</td>
-                  <td data-label="Transferencia" className={`${cell.right} ${cell.strong}`}>
+                  <td data-label="Neto cobrado" className={`${cell.right} ${cell.strong}`}>
                     <div className={cell.stack}>
                       <span>{formatMoney(c.netoCobrado, 2)}</span>
-                      {c.banco && <small>{c.banco}</small>}
+                      {c.medioPago && c.medioPago !== "Transferencia" ? <small>{c.medioPago === "Cheque" ? `${c.cheques?.length ?? 0} ${c.cheques?.length === 1 ? "cheque" : "cheques"}` : "Efectivo"}</small> : c.banco && <small>{c.banco}</small>}
                     </div>
                   </td>
                   <td data-label="Estado">
@@ -305,6 +307,8 @@ export default function Cobros() {
             </Table>
           )}
         </Card>
+      ) : seccion === "cheques" ? (
+        <ChequesSeccion onCambio={() => void cargar()} />
       ) : (
         <Card flush title="Retenciones a favor" subtitle="Lo que retuvieron los clientes al pagar. Se computa contra cada impuesto; no es un gasto.">
           {filtroPeriodo}

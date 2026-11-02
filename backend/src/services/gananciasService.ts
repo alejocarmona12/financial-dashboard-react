@@ -1,6 +1,7 @@
 import { Types } from "mongoose";
 import BienDeUso from "../Models/BienDeUso";
 import Compra from "../Models/Compra";
+import Cobro from "../Models/Cobro";
 import GananciasPeriodo from "../Models/GananciasPeriodo";
 import Retencion from "../Models/Retencion";
 import { Maquina } from "../Models/catalogos";
@@ -148,7 +149,7 @@ export const calcularGanancias = async (userId: string, anio: number) => {
   const uid = new Types.ObjectId(userId);
   const desde = new Date(Date.UTC(anio, 0, 1));
   const hasta = new Date(Date.UTC(anio + 1, 0, 1));
-  const [periodo, ventas, comprasPorDestino, bienes, comprasBienUso, retenciones, cheque] = await Promise.all([
+  const [periodo, ventas, comprasPorDestino, bienes, comprasBienUso, retenciones, cheque, financiera] = await Promise.all([
     GananciasPeriodo.findOne({ userId: uid, anio }).lean(),
     ventasMensuales(uid, hasta, desde),
     Compra.aggregate<{ _id: string; cantidad: number; gasto: number }>([
@@ -171,6 +172,13 @@ export const calcularGanancias = async (userId: string, anio: number) => {
       { $group: { _id: null, total: { $sum: "$importe" }, cantidad: { $sum: 1 } } },
     ]),
     impuestoChequeDelAnio(uid, anio),
+    // Cheques cambiados en financiera: lo que se dejó (cheque − recibido) es gasto financiero.
+    Cobro.aggregate<{ _id: null; costo: number; cantidad: number }>([
+      { $match: { userId: uid, medioPago: "Cheque" } },
+      { $unwind: "$cheques" },
+      { $match: { "cheques.estado": "Cambiado en financiera", "cheques.fechaEstado": { $gte: desde, $lt: hasta } } },
+      { $group: { _id: null, costo: { $sum: { $subtract: ["$cheques.importe", { $ifNull: ["$cheques.importeRecibido", "$cheques.importe"] }] } }, cantidad: { $sum: 1 } } },
+    ]),
   ]);
 
   const avisos: string[] = [];
@@ -198,7 +206,8 @@ export const calcularGanancias = async (userId: string, anio: number) => {
   const chequePagoACuenta = round2((cheque.total * porcentajeCheque) / 100);
   const impuestoCheque = { ...cheque, porcentaje: porcentajeCheque, pagoACuenta: chequePagoACuenta, gasto: round2(cheque.total - chequePagoACuenta) };
   if (!cheque.cantidad) avisos.push("No hay resúmenes del banco importados para este año: el impuesto al cheque no se está computando (Banco → Importar resumen).");
-  const gananciaNeta = round2(ventasNetas - totalCompras - totalAmortizacion - otrosGastos - impuestoCheque.gasto);
+  const descuentoCheques = { importe: round2(financiera[0]?.costo ?? 0), cantidad: financiera[0]?.cantidad ?? 0 };
+  const gananciaNeta = round2(ventasNetas - totalCompras - totalAmortizacion - otrosGastos - impuestoCheque.gasto - descuentoCheques.importe);
 
   const cargas = sumar(periodo?.cargasFamilia as Concepto[]);
   const generales = sumar(periodo?.deduccionesGenerales as Concepto[]);
@@ -230,7 +239,7 @@ export const calcularGanancias = async (userId: string, anio: number) => {
       const factor = 12 / ultimoMes;
       const pv = round2(ventasNetas * factor);
       const pc = round2(totalCompras * factor);
-      const pg = round2(pv - pc - totalAmortizacion - otrosGastos - impuestoCheque.gasto);
+      const pg = round2(pv - pc - totalAmortizacion - otrosGastos - impuestoCheque.gasto - descuentoCheques.importe);
       const pb = round2(Math.max(0, pg - deducciones));
       proyeccion = { meses: ultimoMes, ventasNetas: pv, gastosCompras: pc, gananciaNeta: pg, baseImponible: pb, impuesto: escala.length ? impuestoSegunEscala(pb, escala) : null };
     }
@@ -246,6 +255,7 @@ export const calcularGanancias = async (userId: string, anio: number) => {
     sugerenciasBienes: sugerencias,
     otrosGastos,
     impuestoCheque,
+    descuentoCheques,
     gananciaNeta,
     deducciones: { gananciaNoImponible: gni, deduccionEspecial: especial, cargasFamilia: cargas, generales, total: deducciones },
     baseImponible,
