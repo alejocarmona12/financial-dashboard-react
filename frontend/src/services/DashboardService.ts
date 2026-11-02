@@ -95,3 +95,30 @@ export interface ResumenFiscal {
 
 export const obtenerResumenFiscal = async (anio: number, mes?: number) =>
   (await api.get<ResumenFiscal>("/dashboard/fiscal", { params: { anio, ...(mes ? { mes } : {}) } })).data;
+
+/** Caja real según los resúmenes del banco importados (backend: cajaBanco). */
+export interface TipoCaja { categoria: string; etiqueta: string; importe: number }
+export type CajaBanco =
+  | { hayDatos: false; anio: number; mes: number | null }
+  | {
+      hayDatos: true;
+      anio: number;
+      mes: number | null;
+      desde: string;
+      hasta: string;
+      cantidad: number;
+      entradas: number;
+      salidas: number;
+      neto: number;
+      saldoInicial: number | null;
+      saldoFinal: number | null;
+      entradasPorTipo: TipoCaja[];
+      salidasPorTipo: TipoCaja[];
+      porMes: Array<{ mes: number; entradas: number; salidas: number; saldoFinal: number | null; conDatos: boolean }>;
+      mesesSinDatos: number[];
+      saldosIncompletos: boolean;
+      cobrosSinOrden: { cantidad: number; importe: number };
+    };
+
+export const obtenerCajaBanco = async (anio: number, mes?: number) =>
+  (await api.get<CajaBanco>("/dashboard/caja", { params: { anio, ...(mes ? { mes } : {}) } })).data;

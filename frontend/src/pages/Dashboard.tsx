@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { Link } from "react-router-dom";
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowRight,
   CheckCircle2,
   ChevronRight,
@@ -12,6 +13,7 @@ import {
   Fuel,
   Landmark,
   LineChart,
+  Wallet,
   PiggyBank,
   ReceiptText,
   RefreshCw,
@@ -20,7 +22,7 @@ import {
   TrendingDown,
   TrendingUp,
 } from "lucide-react";
-import { obtenerResumenDashboard, obtenerResumenFiscal, type AttentionItem, type DashboardSummary, type ResumenFiscal } from "../services/DashboardService";
+import { obtenerCajaBanco, obtenerResumenDashboard, obtenerResumenFiscal, type AttentionItem, type CajaBanco, type DashboardSummary, type ResumenFiscal, type TipoCaja } from "../services/DashboardService";
 import { Button, Card, EmptyState, ErrorMessage, KpiCard, PageHeader, Skeleton, StatusBadge, Tabs } from "../components/ui";
 import SelectorAnio from "../components/compartidos/SelectorAnio";
 import { useAnioTrabajo } from "../utils/anioTrabajo";
@@ -49,6 +51,7 @@ export default function Dashboard() {
   const [month, setMonth] = useState("year");
   const [data, setData] = useState<DashboardSummary | null>(null);
   const [fiscal, setFiscal] = useState<ResumenFiscal | null>(null);
+  const [caja, setCaja] = useState<CajaBanco | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
@@ -58,11 +61,14 @@ export default function Dashboard() {
     let active = true;
     setLoading(true);
     setError("");
-    Promise.all([obtenerResumenDashboard(month, year), obtenerResumenFiscal(year, month === "year" ? undefined : Number(month) + 1)])
-      .then(([response, resumen]) => {
+    const mes = month === "year" ? undefined : Number(month) + 1;
+    // La caja del banco es un agregado: si falla, el resto del Centro de Control se muestra igual.
+    Promise.all([obtenerResumenDashboard(month, year), obtenerResumenFiscal(year, mes), obtenerCajaBanco(year, mes).catch(() => null)])
+      .then(([response, resumen, cajaBanco]) => {
         if (!active) return;
         setData(response);
         setFiscal(resumen);
+        setCaja(cajaBanco);
         setUpdatedAt(new Date());
       })
       .catch(() => {
@@ -114,46 +120,10 @@ export default function Dashboard() {
         <div className={`${styles.stack} ${loading ? styles.refreshing : ""}`} aria-busy={loading}>
           {fiscal && <FacturadoPanel fiscal={fiscal} label={label} />}
 
-          <h2 className={styles.sectionTitle}>Caja <small>Lo que entró al banco y lo que se pagó</small></h2>
-          <section className={styles.kpis} aria-label="Caja">
-            <KpiCard
-              label="Cobrado"
-              value={formatMoney(data.summary.ingresos)}
-              detail={data.summary.ingresos > 0 ? `Acreditados en ${label}` : `Sin ingresos en ${label}`}
-              tone="positive"
-              icon={<TrendingUp size={16} />}
-              to="/ingresos"
-            />
-            <KpiCard
-              label="Pagado"
-              value={formatMoney(data.summary.gastos)}
-              detail={data.summary.gastos > 0 ? "Combustible y movimientos manuales" : `Sin gastos en ${label}`}
-              tone="negative"
-              icon={<TrendingDown size={16} />}
-              to="/gastos"
-            />
-            <KpiCard
-              label="Resultado de caja"
-              value={formatMoney(data.summary.balance)}
-              detail="Cobrado menos pagado del período"
-              tone="brand"
-              valueTone={data.summary.balance > 0 ? "positive" : data.summary.balance < 0 ? "negative" : undefined}
-              icon={<LineChart size={16} />}
-            />
-            <KpiCard
-              label="Pendiente de cobro"
-              value={formatMoney(data.summary.pendienteCobro)}
-              detail={data.documentosPendientesCobro > 0
-                ? `${data.documentosPendientesCobro} ${data.documentosPendientesCobro === 1 ? "documento facturado" : "documentos facturados"} a la fecha`
-                : "No hay facturas pendientes de cobro"}
-              tone="warning"
-              icon={<Clock size={16} />}
-              to="/facturacion"
-            />
-          </section>
+          <CajaPanel data={data} caja={caja} label={label} mes={month === "year" ? null : Number(month) + 1} />
 
           <div className={styles.row}>
-            <IncomeChart data={data} fiscal={fiscal} year={year} />
+            <IncomeChart data={data} fiscal={fiscal} caja={caja} year={year} />
             <CommercialCycle cycle={data.cycle} />
           </div>
 
@@ -244,22 +214,93 @@ function WelcomeState() {
   );
 }
 
-function IncomeChart({ data, fiscal, year }: { data: DashboardSummary; fiscal: ResumenFiscal | null; year: number }) {
+const resumirTipos = (tipos: TipoCaja[], cantidad = 2) =>
+  tipos.length ? tipos.slice(0, cantidad).map((t) => `${t.etiqueta} ${formatMoney(t.importe)}`).join(" · ") : "Sin movimientos";
+
+// Caja: si hay resúmenes del banco importados, muestra lo que realmente entró y salió de la cuenta
+// y el saldo. Si no, lo cargado en el sistema (cobros y gastos), avisando que no es la caja completa.
+function CajaPanel({ data, caja, label, mes }: { data: DashboardSummary; caja: CajaBanco | null; label: string; mes: number | null }) {
+  const pendiente = (
+    <KpiCard
+      label="Pendiente de cobro"
+      value={formatMoney(data.summary.pendienteCobro)}
+      detail={data.documentosPendientesCobro > 0
+        ? `${data.documentosPendientesCobro} ${data.documentosPendientesCobro === 1 ? "documento facturado" : "documentos facturados"} a la fecha`
+        : "No hay facturas pendientes de cobro"}
+      tone="warning"
+      icon={<Clock size={16} />}
+      to="/facturacion"
+    />
+  );
+
+  if (!caja?.hayDatos) {
+    return (
+      <>
+        <h2 className={styles.sectionTitle}>Caja <small>Lo cargado en el sistema · {label}</small></h2>
+        <p className={styles.avisoCaja}><AlertTriangle size={16} aria-hidden="true" /><span>Esto no es la caja completa: solo suma los cobros y gastos cargados. <Link to="/banco">Importá el resumen del banco</Link> para ver lo que realmente entró y salió de la cuenta.</span></p>
+        <section className={styles.kpis} aria-label="Caja">
+          <KpiCard label="Cobrado" value={formatMoney(data.summary.ingresos)} detail={data.summary.ingresos > 0 ? `Cobros acreditados en ${label}` : `Sin cobros en ${label}`} tone="positive" icon={<TrendingUp size={16} />} to="/ingresos" />
+          <KpiCard label="Pagado" value={formatMoney(data.summary.gastos)} detail={data.summary.gastos > 0 ? "Combustible y gastos cargados" : `Sin gastos en ${label}`} tone="negative" icon={<TrendingDown size={16} />} to="/gastos" />
+          <KpiCard label="Resultado" value={formatMoney(data.summary.balance)} detail="Cobrado menos pagado (lo cargado)" tone="brand" valueTone={data.summary.balance > 0 ? "positive" : data.summary.balance < 0 ? "negative" : undefined} icon={<LineChart size={16} />} />
+          {pendiente}
+        </section>
+      </>
+    );
+  }
+
+  const sinResumenDelMes = mes !== null && caja.cantidad === 0;
+  const avisos: ReactNode[] = [];
+  if (sinResumenDelMes) avisos.push(`Todavía no hay movimientos del banco de ${label}: el saldo es el último conocido (${formatDate(caja.hasta)}).`);
+  if (caja.mesesSinDatos.length) avisos.push(`Faltan los resúmenes de ${caja.mesesSinDatos.map((m) => MONTHS[m - 1].toLowerCase()).join(", ")}: los totales están incompletos.`);
+  if (caja.cobrosSinOrden.cantidad) avisos.push(<>Entraron {caja.cobrosSinOrden.cantidad} transferencias de clientes ({formatMoney(caja.cobrosSinOrden.importe)}) que no tienen orden de pago cargada. <Link to="/banco">Ver en Banco</Link></>);
+  if (caja.saldosIncompletos) avisos.push("Algunos días del resumen no permiten calcular el saldo exacto: revisá el resumen en Banco.");
+  const neto = caja.neto;
+
+  return (
+    <>
+      <h2 className={styles.sectionTitle}>Caja <small>Lo que entró y salió del Banco Macro · {label} · movimientos hasta el {formatDate(caja.hasta)}</small></h2>
+      {avisos.length > 0 && (
+        <ul className={styles.avisosCaja}>{avisos.map((a, i) => <li key={i}><AlertTriangle size={14} aria-hidden="true" /><span>{a}</span></li>)}</ul>
+      )}
+      <section className={styles.kpis} aria-label="Caja según el banco">
+        <KpiCard label="Entró al banco" value={formatMoney(caja.entradas)} detail={resumirTipos(caja.entradasPorTipo)} tone="positive" icon={<TrendingUp size={16} />} to="/banco" />
+        <KpiCard label="Salió del banco" value={formatMoney(caja.salidas)} detail={resumirTipos(caja.salidasPorTipo, 3)} tone="negative" icon={<TrendingDown size={16} />} to="/banco" />
+        <KpiCard
+          label="Saldo en el banco"
+          value={caja.saldoFinal === null ? "—" : formatMoney(caja.saldoFinal)}
+          detail={caja.saldoInicial === null ? "Sin saldo inicial" : `Empezó en ${formatMoney(caja.saldoInicial)} · ${neto === 0 ? "sin cambios" : `${neto > 0 ? "aumentó" : "bajó"} ${formatMoney(Math.abs(neto))}`}`}
+          tone="brand"
+          valueTone={neto > 0 ? "positive" : neto < 0 ? "negative" : undefined}
+          icon={<Wallet size={16} />}
+          to="/banco"
+        />
+        {pendiente}
+      </section>
+    </>
+  );
+}
+
+function IncomeChart({ data, fiscal, caja, year }: { data: DashboardSummary; fiscal: ResumenFiscal | null; caja: CajaBanco | null; year: number }) {
+  const banco = caja?.hayDatos ? caja : null;
   const [vista, setVista] = useState<"facturado" | "caja">(fiscal?.hayDatos ? "facturado" : "caja");
   const facturado = vista === "facturado";
   const months = useMemo(
-    () => (facturado ? (fiscal?.mensual ?? []).map((m) => ({ month: m.mes, income: m.ventas, expense: m.compras })) : data.charts.financialByMonth),
-    [facturado, fiscal, data],
+    () => (facturado
+      ? (fiscal?.mensual ?? []).map((m) => ({ month: m.mes, income: m.ventas, expense: m.compras }))
+      : banco
+        ? banco.porMes.map((m) => ({ month: m.mes, income: m.entradas, expense: m.salidas }))
+        : data.charts.financialByMonth),
+    [facturado, fiscal, data, banco],
   );
   const max = useMemo(() => Math.max(0, ...months.flatMap((item) => [item.income, item.expense])), [months]);
   const totals = months.reduce((acc, item) => ({ income: acc.income + item.income, expense: acc.expense + item.expense }), { income: 0, expense: 0 });
-  const nombres = facturado ? { income: "Ventas", expense: "Compras" } : { income: "Cobrado", expense: "Pagado" };
+  const nombres = facturado ? { income: "Ventas", expense: "Compras" } : banco ? { income: "Entró", expense: "Salió" } : { income: "Cobrado", expense: "Pagado" };
 
   return (
     <Card
       className={styles.wide}
-      title={facturado ? "Ventas y compras (ARCA)" : "Cobrado y pagado (caja)"}
-      subtitle={`Por mes · ${year}${facturado ? " · sin IVA" : ""}`}
+      title={facturado ? "Ventas y compras (ARCA)" : banco ? "Entró y salió del banco" : "Cobrado y pagado (caja)"}
+      subtitle={`Por mes · ${year}${facturado ? " · sin IVA" : banco ? " · según los resúmenes del banco" : ""}`}
       actions={max > 0 ? (
         <div className={styles.legend}>
           <span><i className={styles.incomeKey} />{nombres.income}</span>

@@ -108,3 +108,11 @@
 }
 .sectionTitle { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 6px 0 -4px; font-size: 1rem; font-weight: 700; }
 .sectionTitle small { color: var(--text-2); font-size: 0.8125rem; font-weight: 400; }
+
+/* Avisos de la sección Caja */
+.avisoCaja { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 14px; border-radius: 10px; background: var(--warning-soft, #fff6e0); color: var(--warning-strong, #8a5a00); font-size: 0.8125rem; }
+.avisoCaja svg { flex: none; margin-top: 2px; }
+.avisoCaja a, .avisosCaja a { color: inherit; font-weight: 600; }
+.avisosCaja { list-style: none; margin: 0; padding: 10px 14px; border-radius: 10px; background: var(--warning-soft, #fff6e0); color: var(--warning-strong, #8a5a00); font-size: 0.8125rem; display: flex; flex-direction: column; gap: 6px; }
+.avisosCaja li { display: flex; gap: 8px; align-items: flex-start; }
+.avisosCaja svg { flex: none; margin-top: 2px; }
