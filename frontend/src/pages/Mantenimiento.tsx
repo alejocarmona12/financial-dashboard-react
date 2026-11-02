@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Pencil, Plus, RefreshCw, Tractor, Trash2, Wrench } from "lucide-react";
 import { Button, Card, EmptyState, EnlaceCorreo, ErrorMessage, PageHeader, Skeleton, Table, cell, useFeedback } from "../components/ui";
 import ModalMantenimiento from "../components/mantenimiento/ModalMantenimiento";
+import FotoMaquina from "../components/maquinas/FotoMaquina";
 import styles from "../components/mantenimiento/Mantenimiento.module.css";
 import { TIPOS_MANTENIMIENTO, type Mantenimiento as MantenimientoT, type ResumenMantenimiento } from "../types/Mantenimiento";
 import type { Maquina, Persona } from "../types/Configuracion";
@@ -103,14 +104,17 @@ export default function Mantenimiento() {
             const r = porMaquina.get(m._id);
             const activa = filtros.maquinaId === m._id;
             return (
-              <button key={m._id} type="button" className={`${styles.maquina} ${activa ? styles.activa : ""}`} aria-pressed={activa} onClick={() => filtrarMaquina(m._id)}>
-                <span className={styles.maquinaNombre}><Tractor size={18} aria-hidden="true" />{m.nombre}</span>
-                <span className={styles.codigo}>{[m.patente, m.tipo].filter(Boolean).join(" · ")}</span>
-                {importes && <span className={styles.monto}>{formatMoney(r?.total ?? 0)}</span>}
-                <span className={styles.dato}>
-                  {r ? `${r.cantidad} ${r.cantidad === 1 ? "registro" : "registros"} · último ${formatDate(r.ultimo)}${r.horasUso !== undefined ? ` · ${formatNumber(r.horasUso)} h` : ""}` : "Sin mantenimientos en el período"}
-                </span>
-              </button>
+              <article key={m._id} className={`${styles.maquina} ${activa ? styles.activa : ""}`}>
+                <FotoMaquina maquina={m} />
+                <button type="button" className={styles.maquinaBoton} aria-pressed={activa} onClick={() => filtrarMaquina(m._id)} title={activa ? "Ver todas las máquinas" : `Ver solo ${m.nombre}`}>
+                  <span className={styles.maquinaNombre}><Tractor size={18} aria-hidden="true" />{m.nombre}</span>
+                  <span className={styles.codigo}>{[m.patente, m.tipo].filter(Boolean).join(" · ")}</span>
+                  {importes && <span className={styles.monto}>{formatMoney(r?.total ?? 0)}</span>}
+                  <span className={styles.dato}>
+                    {r ? `${r.cantidad} ${r.cantidad === 1 ? "registro" : "registros"} · último ${formatDate(r.ultimo)}${r.horasUso !== undefined ? ` · ${formatNumber(r.horasUso)} h` : ""}` : "Sin mantenimientos en el período"}
+                  </span>
+                </button>
+              </article>
             );
           })}
         </section>

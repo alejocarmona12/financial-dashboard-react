@@ -20,7 +20,8 @@
 .maquinaNombre svg { color: var(--brand); }
 .codigo { font-family: var(--font-mono, "IBM Plex Mono", monospace); font-size: 0.75rem; color: var(--text-2); }
 .dato { color: var(--text-2); font-size: 0.8125rem; }
-.maquina button { align-self: flex-start; margin-top: 4px; }
+.maquina > button { align-self: flex-start; margin-top: 4px; }
+.maquina figure { margin-bottom: 6px; }
 .desc { max-width: 360px; }
 @media (max-width: 640px) { .page { padding: 20px 16px 36px; } }
 .filtros { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }

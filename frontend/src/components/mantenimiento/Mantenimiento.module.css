@@ -1,8 +1,10 @@
 .page { max-width: 1320px; padding: 28px clamp(16px, 3vw, 36px) 48px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .maquinas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 14px; }
-.maquina { display: flex; flex-direction: column; gap: 6px; padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface, #fff); text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.maquina { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface, #fff); }
 .maquina:hover { border-color: var(--brand); }
-.maquina:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+/* Tocar los datos de la máquina filtra la lista por esa máquina. */
+.maquinaBoton { display: flex; flex-direction: column; gap: 6px; padding: 0 4px 4px; border: 0; background: none; text-align: left; font: inherit; color: inherit; cursor: pointer; border-radius: 8px; }
+.maquinaBoton:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .activa { border-color: var(--brand); box-shadow: 0 0 0 2px var(--brand-soft, #e3ead5); }
 .maquinaNombre { display: flex; align-items: center; gap: 8px; font-weight: 600; }
 .maquinaNombre svg { color: var(--brand); }

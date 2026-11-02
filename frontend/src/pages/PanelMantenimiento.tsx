@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Cog, Fuel, Plus, RefreshCw, Tractor, Wrench } from "lucide-react";
 import { Button, Card, EmptyState, ErrorMessage, PageHeader, Skeleton, Table, cell } from "../components/ui";
 import ModalMantenimiento from "../components/mantenimiento/ModalMantenimiento";
+import FotoMaquina from "../components/maquinas/FotoMaquina";
 import styles from "../components/paneles/Paneles.module.css";
 import type { Mantenimiento, ResumenMantenimiento } from "../types/Mantenimiento";
 import type { Maquina, Persona } from "../types/Configuracion";
@@ -87,6 +88,7 @@ export default function PanelMantenimiento() {
                 const r = porMaquina.get(m._id);
                 return (
                   <article key={m._id} className={styles.maquina}>
+                    <FotoMaquina maquina={m} />
                     <span className={styles.maquinaNombre}><Tractor size={18} aria-hidden="true" />{m.nombre}</span>
                     <span className={styles.codigo}>{[m.patente, m.tipo].filter(Boolean).join(" · ")}</span>
                     <span className={styles.dato}>
