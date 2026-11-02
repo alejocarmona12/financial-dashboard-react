@@ -38,6 +38,7 @@ export const PERMISOS = {
   compras: { lectura: [D, C], escritura: [D, C] }, // compras, proveedores y comprobantes de ARCA
   impuestos: { lectura: [D, C], escritura: [D, C] }, // posición de IVA, IIBB y datos del contador
   importacion: { lectura: [D], escritura: [D] },
+  banco: { lectura: [D, C], escritura: [D, C] }, // resúmenes del banco: impuesto al cheque, retenciones, control de cobros
   combustible: { lectura: [D, M], escritura: [D, M] },
   mantenimiento: { lectura: [D, M], escritura: [D, M] },
   configuracion: { lectura: [D, C], escritura: [D] }, // el contador lee clientes, cuentas y tipos de retención

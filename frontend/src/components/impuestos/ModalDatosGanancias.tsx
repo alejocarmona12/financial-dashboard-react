@@ -26,6 +26,7 @@ interface Form {
   otrosGastos: FilaConcepto[];
   anticipos: FilaConcepto[];
   otrosPagosACuenta: FilaConcepto[];
+  porcentajeImpuestoCheque: Monto;
   observaciones: string;
 }
 type Lista = "cargasFamilia" | "deduccionesGenerales" | "otrosGastos" | "anticipos" | "otrosPagosACuenta";
@@ -41,6 +42,7 @@ const aForm = (d: DatosGanancias | null): Form => ({
   otrosGastos: d?.otrosGastos ?? [],
   anticipos: d?.anticipos ?? [],
   otrosPagosACuenta: d?.otrosPagosACuenta ?? [],
+  porcentajeImpuestoCheque: d?.porcentajeImpuestoCheque ?? 33,
   observaciones: d?.observaciones ?? "",
 });
 
@@ -168,6 +170,12 @@ export default function ModalDatosGanancias({ open, anio, datos, onClose, onSave
             <div><Button variant="secondary" size="sm" icon={<Plus size={16} />} onClick={() => setLista(campo, [...form[campo], { concepto: "", importe: "" }])}>Agregar</Button></div>
           </fieldset>
         ))}
+
+        <fieldset className={styles.bloque}>
+          <legend>Impuesto al cheque (Ley 25.413)</legend>
+          <p>Se toma solo de los resúmenes del banco importados. Este porcentaje va como pago a cuenta y el resto se deduce como gasto: 33% en general, 100% para micro y pequeñas empresas con certificado MiPyME.</p>
+          <TextField label="Porcentaje que se toma a cuenta (%)" type="number" min="0" max="100" step="1" inputMode="decimal" value={String(form.porcentajeImpuestoCheque)} onChange={(e) => setForm((p) => ({ ...p, porcentajeImpuestoCheque: monto(e.target.value) }))} />
+        </fieldset>
 
         <TextAreaField label="Observaciones" rows={2} value={form.observaciones} onChange={(e) => setForm((p) => ({ ...p, observaciones: e.target.value }))} />
       </form>

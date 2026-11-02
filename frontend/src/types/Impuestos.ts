@@ -26,6 +26,8 @@ export interface MesIva {
   iibbBase: number;
   iibbImpuesto: number | null;
   retencionesIibb: number;
+  /** Parte de las retenciones de IIBB que hizo el banco. */
+  retencionesIibbBanco: number;
   percepcionesIibb: number;
   retencionesSuss: number;
   retencionesGanancias: number;
@@ -46,6 +48,8 @@ export interface PosicionIva {
     iibbBase: number;
     iibbImpuesto: number | null;
     retencionesIibb: number;
+    /** Parte de las retenciones de IIBB que hizo el banco. */
+    retencionesIibbBanco: number;
     percepcionesIibb: number;
     retencionesSuss: number;
     retencionesGanancias: number;
@@ -66,6 +70,8 @@ export interface DatosGanancias {
   otrosGastos: Concepto[];
   anticipos: Concepto[];
   otrosPagosACuenta: Concepto[];
+  /** Parte del impuesto al cheque que se toma como pago a cuenta (33% general, 100% MiPyME). */
+  porcentajeImpuestoCheque?: number;
   observaciones: string;
 }
 
@@ -103,12 +109,14 @@ export interface ResultadoGanancias {
   amortizaciones: { total: number; bienes: BienAmortizable[] };
   sugerenciasBienes: SugerenciaBien[];
   otrosGastos: number;
+  /** Impuesto al cheque del año, desde los resúmenes del banco. */
+  impuestoCheque: { debitos: number; creditos: number; total: number; cantidad: number; porcentaje: number; pagoACuenta: number; gasto: number };
   gananciaNeta: number;
   deducciones: { gananciaNoImponible: number; deduccionEspecial: number; cargasFamilia: number; generales: number; total: number };
   baseImponible: number;
   impuesto: number | null;
   alicuotaEfectiva: number | null;
-  pagosACuenta: { retenciones: number; cantidadRetenciones: number; anticipos: number; otros: number; total: number };
+  pagosACuenta: { retenciones: number; cantidadRetenciones: number; anticipos: number; impuestoCheque: number; otros: number; total: number };
   saldo: number | null;
   baseAnticiposReferencia: number | null;
   proyeccion: null | { meses: number; ventasNetas: number; gastosCompras: number; gananciaNeta: number; baseImponible: number; impuesto: number | null };

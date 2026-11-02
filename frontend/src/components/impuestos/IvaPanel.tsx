@@ -138,7 +138,7 @@ export default function IvaPanel({ anio, editar }: { anio: number; editar: boole
                 <ul className={styles.pasos}>
                   <li><span>Base imponible IIBB (ventas netas)</span><span>{formatMoney(mes.iibbBase, 2)}</span></li>
                   <li><span>Impuesto IIBB estimado</span><span>{mes.iibbImpuesto === null ? "Falta la alícuota" : formatMoney(mes.iibbImpuesto, 2)}</span></li>
-                  <li><span>− Retenciones IIBB sufridas</span><span>{formatMoney(mes.retencionesIibb, 2)}</span></li>
+                  <li><span>− Retenciones IIBB sufridas{mes.retencionesIibbBanco > 0 && <small>Incluye {formatMoney(mes.retencionesIibbBanco, 2)} del banco</small>}</span><span>{formatMoney(mes.retencionesIibb, 2)}</span></li>
                   <li><span>− Percepciones IIBB (compras)</span><span>{formatMoney(mes.percepcionesIibb, 2)}</span></li>
                   {mes.iibbImpuesto !== null && (
                     <li className={styles.total}><span>IIBB a pagar estimado</span><span>{formatMoney(Math.max(0, mes.iibbImpuesto - mes.retencionesIibb - mes.percepcionesIibb), 2)}</span></li>

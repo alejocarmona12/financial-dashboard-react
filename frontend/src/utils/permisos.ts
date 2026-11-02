@@ -29,7 +29,7 @@ export const rolActual = (): Rol => leerSesion().rol ?? "dueño";
 type Modulo =
   | "dashboard" | "presupuestos" | "trabajos" | "taller" | "ordenes" | "importacion" | "facturacion" | "cobros"
   | "compras" | "impuestos" | "finanzas" | "combustible" | "mantenimiento" | "configuracion" | "usuarios"
-  | "panelContador" | "panelMantenimiento" | "rentabilidad";
+  | "panelContador" | "panelMantenimiento" | "rentabilidad" | "banco";
 
 const D: Rol = "dueño";
 const C: Rol = "contador";
@@ -56,6 +56,7 @@ const PERMISOS: Record<Modulo, { ver: Rol[]; editar: Rol[] }> = {
   panelContador: { ver: [C], editar: [C] },
   panelMantenimiento: { ver: [M], editar: [M] },
   rentabilidad: { ver: [D], editar: [D] },
+  banco: { ver: [D, C], editar: [D, C] },
 };
 
 /** Ruta → módulo (para el menú y la protección de rutas). */
@@ -79,6 +80,7 @@ const RUTAS: Record<string, Modulo> = {
   "/panel-contador": "panelContador",
   "/panel-mantenimiento": "panelMantenimiento",
   "/rentabilidad": "rentabilidad",
+  "/banco": "banco",
 };
 
 export const puedeVer = (modulo: Modulo, rol: Rol = rolActual()) => PERMISOS[modulo].ver.includes(rol);

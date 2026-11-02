@@ -19,6 +19,7 @@ import reporteRoutes from "./controllers/reporteController";
 import impuestoRoutes from "./controllers/impuestoController";
 import compraRoutes from "./controllers/compraController";
 import cobroRoutes from "./controllers/cobroController";
+import bancoRoutes from "./controllers/bancoController";
 import tallerRoutes from "./controllers/tallerController";
 import mantenimientoRoutes from "./controllers/mantenimientoController";
 import usuarioRoutes from "./controllers/usuarioController";
@@ -71,6 +72,7 @@ app.use("/api/configuracion", protect, configuracionRoutes); // permisos por cat
 app.use("/api/trabajos", protect, permitir(PERMISOS.trabajos), trabajoRoutes);
 app.use("/api/importacion", protect, permitir(PERMISOS.importacion), importacionRoutes);
 app.use("/api/cobros", protect, permitir(PERMISOS.cobros), cobroRoutes);
+app.use("/api/banco", protect, permitir(PERMISOS.banco), bancoRoutes);
 app.use("/api/compras", protect, permitir(PERMISOS.compras), compraRoutes);
 app.use("/api/impuestos", protect, permitir(PERMISOS.impuestos), impuestoRoutes);
 app.use("/api/reportes", protect, permitir(PERMISOS.impuestos), reporteRoutes);

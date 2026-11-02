@@ -57,6 +57,9 @@ const CombustibleSchema = new Schema(
 
     // Máquina a la que se cargó (opcional): se usa para la rentabilidad por máquina.
     maquinaId: { type: Schema.Types.ObjectId, ref: "Maquina", index: true },
+
+    // Pago del banco del que sale la carga (importación del resumen). Un pago puede repartirse en varias cargas.
+    movimientoBancarioId: { type: Schema.Types.ObjectId, ref: "MovimientoBancario", index: true },
   },
   {
     timestamps: true,

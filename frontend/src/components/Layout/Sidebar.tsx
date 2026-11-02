@@ -1,4 +1,5 @@
 import {
+  Banknote,
   BarChart3,
   ClipboardList,
   Cog,
@@ -64,6 +65,7 @@ const gruposDuenio: NavGroup[] = [
       { label: "Rentabilidad", to: "/rentabilidad", Icon: PiggyBank },
       { label: "Compras e IVA", to: "/compras", Icon: ShoppingCart },
       { label: "Impuestos", to: "/impuestos", Icon: Landmark },
+      { label: "Banco", to: "/banco", Icon: Banknote },
       { label: "Combustible", to: "/gastos-combustible", Icon: Fuel },
       { label: "Mantenimiento", to: "/mantenimiento", Icon: Cog },
     ],
@@ -78,6 +80,7 @@ const gruposContador: NavGroup[] = [
     items: [
       { label: "Compras e IVA", to: "/compras", Icon: ShoppingCart },
       { label: "IVA y Ganancias", to: "/impuestos", Icon: Landmark },
+      { label: "Banco", to: "/banco", Icon: Banknote },
     ],
   },
   {

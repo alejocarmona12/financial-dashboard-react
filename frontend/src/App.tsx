@@ -25,6 +25,7 @@ import Taller from "./pages/Taller";
 import Mantenimiento from "./pages/Mantenimiento";
 import Compras from "./pages/Compras";
 import Impuestos from "./pages/Impuestos";
+import Banco from "./pages/Banco";
 import PanelContador from "./pages/PanelContador";
 import PanelMantenimiento from "./pages/PanelMantenimiento";
 import Rentabilidad from "./pages/Rentabilidad";
@@ -86,6 +87,7 @@ function App() {
             <Route path="/mantenimiento" element={<Mantenimiento />} />
             <Route path="/compras" element={<Compras />} />
             <Route path="/impuestos" element={<Impuestos />} />
+            <Route path="/banco" element={<Banco />} />
             <Route path="/panel-contador" element={<PanelContador />} />
             <Route path="/panel-mantenimiento" element={<PanelMantenimiento />} />
             <Route path="/rentabilidad" element={<Rentabilidad />} />

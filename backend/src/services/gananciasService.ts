@@ -6,6 +6,7 @@ import Retencion from "../Models/Retencion";
 import { Maquina } from "../Models/catalogos";
 import { DatosInvalidosError, fecha, importe, round2, texto, textoOpcional } from "../utils/validation";
 import { signo, ventasMensuales } from "./ivaService";
+import { impuestoChequeDelAnio } from "./resumenBancoService";
 
 // Gasto de compras: en A y M, neto + no gravado + exento + otros conceptos no detallados (el IVA
 // computable y las percepciones no son gasto); en B, C y otros, el total sin percepciones.
@@ -30,6 +31,11 @@ export interface Tramo { desde: number; hasta?: number; fijo: number; porcentaje
 export interface Concepto { concepto: string; importe: number }
 
 const vacio = (v: unknown) => v === undefined || v === null || v === "";
+const porcentaje = (v: unknown) => {
+  const n = importe(v, "Porcentaje del impuesto al cheque", { mayorACero: false });
+  if (n > 100) throw new DatosInvalidosError("Porcentaje del impuesto al cheque: tiene que estar entre 0 y 100.");
+  return n;
+};
 
 const conceptos = (lista: unknown, campo: string): Concepto[] => {
   if (vacio(lista)) return [];
@@ -81,6 +87,7 @@ export const validarPeriodo = (body: Datos) => ({
   otrosGastos: conceptos(body.otrosGastos, "Otros gastos deducibles"),
   anticipos: conceptos(body.anticipos, "Anticipos"),
   otrosPagosACuenta: conceptos(body.otrosPagosACuenta, "Otros pagos a cuenta"),
+  porcentajeImpuestoCheque: vacio(body.porcentajeImpuestoCheque) ? 33 : porcentaje(body.porcentajeImpuestoCheque),
   observaciones: textoOpcional(body.observaciones, "Las observaciones"),
 });
 
@@ -141,7 +148,7 @@ export const calcularGanancias = async (userId: string, anio: number) => {
   const uid = new Types.ObjectId(userId);
   const desde = new Date(Date.UTC(anio, 0, 1));
   const hasta = new Date(Date.UTC(anio + 1, 0, 1));
-  const [periodo, ventas, comprasPorDestino, bienes, comprasBienUso, retenciones] = await Promise.all([
+  const [periodo, ventas, comprasPorDestino, bienes, comprasBienUso, retenciones, cheque] = await Promise.all([
     GananciasPeriodo.findOne({ userId: uid, anio }).lean(),
     ventasMensuales(uid, hasta, desde),
     Compra.aggregate<{ _id: string; cantidad: number; gasto: number }>([
@@ -163,6 +170,7 @@ export const calcularGanancias = async (userId: string, anio: number) => {
       { $match: { userId: uid, tipo: "Ganancias", fecha: { $gte: desde, $lt: hasta } } },
       { $group: { _id: null, total: { $sum: "$importe" }, cantidad: { $sum: 1 } } },
     ]),
+    impuestoChequeDelAnio(uid, anio),
   ]);
 
   const avisos: string[] = [];
@@ -185,7 +193,12 @@ export const calcularGanancias = async (userId: string, anio: number) => {
   if (sugerencias.length) avisos.push(`Hay ${sugerencias.length} ${sugerencias.length === 1 ? "compra marcada" : "compras marcadas"} como bien de uso sin cargar en la lista de amortizaciones: no se están descontando.`);
 
   const otrosGastos = sumar(periodo?.otrosGastos as Concepto[]);
-  const gananciaNeta = round2(ventasNetas - totalCompras - totalAmortizacion - otrosGastos);
+  // Impuesto al cheque, desde los resúmenes del banco importados.
+  const porcentajeCheque = periodo?.porcentajeImpuestoCheque ?? 33;
+  const chequePagoACuenta = round2((cheque.total * porcentajeCheque) / 100);
+  const impuestoCheque = { ...cheque, porcentaje: porcentajeCheque, pagoACuenta: chequePagoACuenta, gasto: round2(cheque.total - chequePagoACuenta) };
+  if (!cheque.cantidad) avisos.push("No hay resúmenes del banco importados para este año: el impuesto al cheque no se está computando (Banco → Importar resumen).");
+  const gananciaNeta = round2(ventasNetas - totalCompras - totalAmortizacion - otrosGastos - impuestoCheque.gasto);
 
   const cargas = sumar(periodo?.cargasFamilia as Concepto[]);
   const generales = sumar(periodo?.deduccionesGenerales as Concepto[]);
@@ -199,7 +212,7 @@ export const calcularGanancias = async (userId: string, anio: number) => {
   const totalRetenciones = round2(retenciones[0]?.total ?? 0);
   const totalAnticipos = sumar(periodo?.anticipos as Concepto[]);
   const otrosPagos = sumar(periodo?.otrosPagosACuenta as Concepto[]);
-  const pagosACuenta = round2(totalRetenciones + totalAnticipos + otrosPagos);
+  const pagosACuenta = round2(totalRetenciones + totalAnticipos + otrosPagos + impuestoCheque.pagoACuenta);
   const saldo = impuesto === null ? null : round2(impuesto - pagosACuenta);
 
   if (!periodo) avisos.push(`Falta cargar los datos de Ganancias ${anio} (escala del art. 94 y deducciones). Los da el contador; cambian cada año.`);
@@ -217,7 +230,7 @@ export const calcularGanancias = async (userId: string, anio: number) => {
       const factor = 12 / ultimoMes;
       const pv = round2(ventasNetas * factor);
       const pc = round2(totalCompras * factor);
-      const pg = round2(pv - pc - totalAmortizacion - otrosGastos);
+      const pg = round2(pv - pc - totalAmortizacion - otrosGastos - impuestoCheque.gasto);
       const pb = round2(Math.max(0, pg - deducciones));
       proyeccion = { meses: ultimoMes, ventasNetas: pv, gastosCompras: pc, gananciaNeta: pg, baseImponible: pb, impuesto: escala.length ? impuestoSegunEscala(pb, escala) : null };
     }
@@ -232,15 +245,16 @@ export const calcularGanancias = async (userId: string, anio: number) => {
     amortizaciones: { total: totalAmortizacion, bienes: amortizaciones },
     sugerenciasBienes: sugerencias,
     otrosGastos,
+    impuestoCheque,
     gananciaNeta,
     deducciones: { gananciaNoImponible: gni, deduccionEspecial: especial, cargasFamilia: cargas, generales, total: deducciones },
     baseImponible,
     impuesto,
     alicuotaEfectiva: impuesto !== null && gananciaNeta > 0 ? round2((impuesto / gananciaNeta) * 100) : null,
-    pagosACuenta: { retenciones: totalRetenciones, cantidadRetenciones: retenciones[0]?.cantidad ?? 0, anticipos: totalAnticipos, otros: otrosPagos, total: pagosACuenta },
+    pagosACuenta: { retenciones: totalRetenciones, cantidadRetenciones: retenciones[0]?.cantidad ?? 0, anticipos: totalAnticipos, impuestoCheque: impuestoCheque.pagoACuenta, otros: otrosPagos, total: pagosACuenta },
     saldo,
     // Referencia: el contador calcula los anticipos del año siguiente (desde 2026 con ajuste por IPC).
-    baseAnticiposReferencia: impuesto === null ? null : round2(Math.max(0, impuesto - totalRetenciones - otrosPagos)),
+    baseAnticiposReferencia: impuesto === null ? null : round2(Math.max(0, impuesto - totalRetenciones - otrosPagos - impuestoCheque.pagoACuenta)),
     proyeccion,
   };
 };

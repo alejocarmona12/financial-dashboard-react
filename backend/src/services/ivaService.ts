@@ -3,6 +3,7 @@ import Compra from "../Models/Compra";
 import ComprobanteEmitido from "../Models/ComprobanteEmitido";
 import Factura from "../Models/Factura";
 import Retencion from "../Models/Retencion";
+import { retencionesIibbBancoPorMes } from "./resumenBancoService";
 import ConfiguracionImpuestos from "../Models/ConfiguracionImpuestos";
 import { round2 } from "../utils/validation";
 
@@ -32,6 +33,8 @@ export interface MesIva {
   iibbBase: number;
   iibbImpuesto: number | null;
   retencionesIibb: number;
+  /** Parte de las retenciones de IIBB que hizo el banco. */
+  retencionesIibbBanco: number;
   percepcionesIibb: number;
   retencionesSuss: number;
   retencionesGanancias: number;
@@ -97,7 +100,7 @@ export const posicionIva = async (userId: string, anio: number) => {
   const config = await obtenerConfiguracion(userId);
   const hasta = new Date(Date.UTC(anio + 1, 0, 1));
 
-  const [ventas, compras, retenciones] = await Promise.all([
+  const [ventas, compras, retenciones, retIibbBanco] = await Promise.all([
     ventasMensuales(uid, hasta),
     agrupar(Compra.aggregate([
       { $match: { userId: uid, fecha: { $lt: hasta } } },
@@ -124,6 +127,7 @@ export const posicionIva = async (userId: string, anio: number) => {
         },
       },
     ])),
+    retencionesIibbBancoPorMes(uid, hasta),
   ]);
 
   // Primer período del cálculo: el de inicio cargado o, si no hay, el primer mes con datos.
@@ -193,7 +197,9 @@ export const posicionIva = async (userId: string, anio: number) => {
         percepcionesSinClasificar: sinClasificar,
         iibbBase,
         iibbImpuesto: alicuotaIibb === null ? null : round2((iibbBase * alicuotaIibb) / 100),
-        retencionesIibb: round2(r?.iibb ?? 0),
+        // IIBB: retenciones de clientes (certificados) + las del banco (SIRCREB).
+        retencionesIibb: round2((r?.iibb ?? 0) + (retIibbBanco.get(p) ?? 0)),
+        retencionesIibbBanco: retIibbBanco.get(p) ?? 0,
         percepcionesIibb: round2(c?.percIibb ?? 0),
         retencionesSuss: round2(r?.suss ?? 0),
         retencionesGanancias: round2(r?.ganancias ?? 0),
@@ -220,6 +226,7 @@ export const posicionIva = async (userId: string, anio: number) => {
       iibbBase: suma("iibbBase"),
       iibbImpuesto: alicuotaIibb === null ? null : suma("iibbImpuesto"),
       retencionesIibb: suma("retencionesIibb"),
+      retencionesIibbBanco: suma("retencionesIibbBanco"),
       percepcionesIibb: suma("percepcionesIibb"),
       retencionesSuss: suma("retencionesSuss"),
       retencionesGanancias: suma("retencionesGanancias"),

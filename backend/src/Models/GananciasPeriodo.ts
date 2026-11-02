@@ -35,6 +35,9 @@ const gananciasPeriodoSchema = new Schema(
     otrosGastos: { type: [conceptoSchema], default: [] }, // gastos deducibles que no están en Compras
     anticipos: { type: [conceptoSchema], default: [] }, // anticipos pagados del período
     otrosPagosACuenta: { type: [conceptoSchema], default: [] }, // percepciones de Ganancias, saldo a favor anterior…
+    // Parte del impuesto al cheque (Ley 25.413) que se toma como pago a cuenta: 33% general,
+    // 100% micro y pequeñas empresas con certificado MiPyME. El resto se deduce como gasto.
+    porcentajeImpuestoCheque: { type: Number, min: 0, max: 100, default: 33 },
     observaciones: { type: String, default: "", trim: true },
   },
   { timestamps: true }

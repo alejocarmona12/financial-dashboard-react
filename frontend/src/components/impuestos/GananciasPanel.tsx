@@ -75,9 +75,9 @@ export default function GananciasPanel({ anio, editar }: { anio: number; editar:
       {d.avisos.length > 0 && <ul className={styles.avisos}>{d.avisos.map((a) => <li key={a}>{a}</li>)}</ul>}
 
       <section className={styles.kpis} aria-label={`Resumen de Ganancias ${anio}`}>
-        <KpiCard label="Ganancia neta de la actividad" value={formatMoney(d.gananciaNeta)} detail={`Ventas ${formatMoney(d.ventas.total)} − gastos ${formatMoney(d.gastosCompras.total + d.amortizaciones.total + d.otrosGastos)}`} tone="brand" icon={<TrendingUp size={16} />} />
+        <KpiCard label="Ganancia neta de la actividad" value={formatMoney(d.gananciaNeta)} detail={`Ventas ${formatMoney(d.ventas.total)} − gastos ${formatMoney(d.gastosCompras.total + d.amortizaciones.total + d.otrosGastos + d.impuestoCheque.gasto)}`} tone="brand" icon={<TrendingUp size={16} />} />
         <KpiCard label="Impuesto estimado" value={d.impuesto === null ? "Falta la escala" : formatMoney(d.impuesto)} detail={d.alicuotaEfectiva !== null ? `${d.alicuotaEfectiva.toLocaleString("es-AR")} % de la ganancia neta` : `Base imponible ${formatMoney(d.baseImponible)}`} tone="warning" icon={<Calculator size={16} />} />
-        <KpiCard label="Pagos a cuenta" value={formatMoney(d.pagosACuenta.total)} detail={`Retenciones ${formatMoney(d.pagosACuenta.retenciones)} · anticipos ${formatMoney(d.pagosACuenta.anticipos)}`} tone="info" icon={<Scale size={16} />} />
+        <KpiCard label="Pagos a cuenta" value={formatMoney(d.pagosACuenta.total)} detail={`Retenciones ${formatMoney(d.pagosACuenta.retenciones)} · imp. al cheque ${formatMoney(d.pagosACuenta.impuestoCheque)} · anticipos ${formatMoney(d.pagosACuenta.anticipos)}`} tone="info" icon={<Scale size={16} />} />
         <KpiCard
           label="Saldo estimado"
           value={saldo === null ? "—" : formatMoney(Math.abs(saldo))}
@@ -97,6 +97,7 @@ export default function GananciasPanel({ anio, editar }: { anio: number; editar:
             ))}
             <li><span>− Amortización de bienes de uso</span><span>{formatMoney(d.amortizaciones.total, 2)}</span></li>
             <li><span>− Otros gastos deducibles<small>Sueldos, cargas sociales, IIBB pagado… (los carga el contador)</small></span><span>{formatMoney(d.otrosGastos, 2)}</span></li>
+            <li><span>− Impuesto al cheque no computable ({100 - d.impuestoCheque.porcentaje}%)<small>{d.impuestoCheque.cantidad ? `Del banco: ${formatMoney(d.impuestoCheque.total, 2)} en el año` : "Sin resúmenes del banco importados"}</small></span><span>{formatMoney(d.impuestoCheque.gasto, 2)}</span></li>
             <li className={styles.total}><span>Ganancia neta</span><span>{formatMoney(d.gananciaNeta, 2)}</span></li>
             <li><span>− Ganancia no imponible</span><span>{formatMoney(d.deducciones.gananciaNoImponible, 2)}</span></li>
             <li><span>− Deducción especial</span><span>{formatMoney(d.deducciones.deduccionEspecial, 2)}</span></li>
@@ -105,6 +106,7 @@ export default function GananciasPanel({ anio, editar }: { anio: number; editar:
             <li className={styles.total}><span>Ganancia sujeta a impuesto</span><span>{formatMoney(d.baseImponible, 2)}</span></li>
             <li className={styles.total}><span>Impuesto según escala del art. 94</span><span>{d.impuesto === null ? "Falta la escala" : formatMoney(d.impuesto, 2)}</span></li>
             <li><span>− Retenciones de Ganancias sufridas<small>{d.pagosACuenta.cantidadRetenciones} certificados en Cobros</small></span><span>{formatMoney(d.pagosACuenta.retenciones, 2)}</span></li>
+            <li><span>− Impuesto al cheque a cuenta ({d.impuestoCheque.porcentaje}%)<small>Débitos {formatMoney(d.impuestoCheque.debitos)} · créditos {formatMoney(d.impuestoCheque.creditos)} (Banco)</small></span><span>{formatMoney(d.pagosACuenta.impuestoCheque, 2)}</span></li>
             <li><span>− Anticipos pagados</span><span>{formatMoney(d.pagosACuenta.anticipos, 2)}</span></li>
             <li><span>− Otros pagos a cuenta</span><span>{formatMoney(d.pagosACuenta.otros, 2)}</span></li>
             <li className={styles.total}><span>{saldo !== null && saldo < 0 ? "Saldo a favor" : "Saldo a pagar"}</span><span>{saldo === null ? "—" : formatMoney(Math.abs(saldo), 2)}</span></li>
