@@ -6,6 +6,7 @@ import { mes as mesDe, posicionIva, signo, ventasMensuales } from "./ivaService"
 import { GASTO_COMPRA, calcularGanancias } from "./gananciasService";
 import { calcularRentabilidad } from "./rentabilidadService";
 import { estadoImportacionArca } from "./importacionArcaService";
+import { FILTRO_PERCEPCIONES_SIN_CLASIFICAR } from "./compraService";
 
 // Resumen fiscal y operativo para el Centro de Control del dueño (año y, opcionalmente, mes).
 // No calcula nada nuevo: junta lo que ya calculan IVA, Ganancias, Compras y Rentabilidad.
@@ -34,7 +35,7 @@ export const resumenFiscal = async (userId: string, anio: number, mes?: number) 
       { $match: { userId: uid, fecha: { $gte: desdeAnio, $lt: hastaAnio } } },
       { $group: { _id: mesDe, cantidad: { $sum: 1 }, gasto: { $sum: GASTO_COMPRA }, credito: { $sum: { $cond: [{ $in: ["$letra", ["A", "M"]] }, signo("totalIva"), 0] } } } },
     ]),
-    Compra.countDocuments({ userId: uid, fecha: { $gte: desdeAnio, $lt: hastaAnio }, $expr: { $gt: [{ $subtract: [{ $subtract: ["$otrosTributos", { $ifNull: ["$percepcionIva", 0] }] }, { $ifNull: ["$percepcionIibb", 0] }] }, 0.009] } }),
+    Compra.countDocuments({ userId: uid, fecha: { $gte: desdeAnio, $lt: hastaAnio }, ...FILTRO_PERCEPCIONES_SIN_CLASIFICAR }),
     posicionIva(userId, anio),
     calcularGanancias(userId, anio),
     calcularRentabilidad(userId, desde, hasta),

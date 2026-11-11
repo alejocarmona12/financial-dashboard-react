@@ -22,7 +22,7 @@
 .previa span { display: block; font-size: 0.75rem; color: var(--text-muted); font-weight: 600; }
 .previa strong { font-variant-numeric: tabular-nums; font-size: 0.9375rem; }
 .previa small { font-weight: 500; color: var(--text-muted); }
-.aviso { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; background: #fdf3e0; color: #7a4f08; font-size: 0.8125rem; }
+.aviso { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; background: var(--warning-soft); color: var(--warning-text); font-size: 0.8125rem; }
 .equipo { border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px 14px; margin: 0; min-width: 0; }
 .equipo legend { padding: 0 6px; font-size: 0.8125rem; font-weight: 600; }
 .equipo legend small { font-weight: 400; color: var(--text-muted); }

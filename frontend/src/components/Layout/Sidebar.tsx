@@ -11,20 +11,26 @@ import {
   Gauge,
   LayoutDashboard,
   LogOut,
+  Moon,
   PiggyBank,
   ReceiptText,
   ShoppingCart,
   SlidersHorizontal,
+  Sun,
   Tractor,
   TrendingDown,
   Wrench,
   X,
   type LucideIcon,
 } from "lucide-react";
-import { NavLink, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import styles from "./Sidebar.module.css";
 import { clearSession } from "../../utils/session";
 import { ETIQUETA_ROL, inicioPara, leerSesion, puedeVerRuta, rolActual, type Rol } from "../../utils/permisos";
+import { cambiarTema } from "../../utils/tema";
+import { useTema } from "../../hooks/useTema";
+import { obtenerContadores } from "../../services/DashboardService";
 
 interface NavItem {
   label: string;
@@ -138,6 +144,20 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
   const inicio = inicioPara(rol);
   // Cada rol tiene su propio menú (y por seguridad se filtra igual por permisos).
   const menu = MENU[rol];
+  const tema = useTema();
+  const { pathname } = useLocation();
+  // Pendientes del año al lado de cada sección (solo el dueño); se actualizan al cambiar de pantalla.
+  const [contadores, setContadores] = useState<Record<string, number>>({});
+  useEffect(() => {
+    if (rol !== "dueño") return;
+    let vigente = true;
+    obtenerContadores()
+      .then((c) => vigente && setContadores({ "/cobros": c.cobros, "/compras": c.compras }))
+      .catch(() => undefined);
+    return () => {
+      vigente = false;
+    };
+  }, [rol, pathname]);
   const gruposVisibles = menu.grupos
     .map((g) => ({ ...g, items: g.items.filter((i) => !i.to || puedeVerRuta(i.to, rol)) }))
     .filter((g) => g.items.length > 0);
@@ -160,6 +180,7 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
       <NavLink key={label} to={to} className={linkClass} onClick={onClose}>
         <Icon size={18} aria-hidden="true" />
         <span className={styles.label}>{label}</span>
+        {contadores[to] > 0 && <span className={styles.badge} aria-label={`${contadores[to]} pendientes`} title="Pendientes de revisar">{contadores[to]}</span>}
       </NavLink>
     );
 
@@ -204,6 +225,9 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
               <span className={styles.userName}>{user.display}</span>
               <span className={styles.userEmail}>{ETIQUETA_ROL[rol]}{user.email ? ` · ${user.email}` : ""}</span>
             </span>
+            <button className={styles.logout} type="button" onClick={() => cambiarTema(tema === "oscuro" ? "claro" : "oscuro")} aria-label={tema === "oscuro" ? "Pasar a modo claro" : "Pasar a modo oscuro"} title={tema === "oscuro" ? "Modo claro" : "Modo oscuro"}>
+              {tema === "oscuro" ? <Sun size={18} /> : <Moon size={18} />}
+            </button>
             <button className={styles.logout} type="button" onClick={() => { onClose(); navigate("/cambiar-password"); }} aria-label="Cambiar contraseña" title="Cambiar contraseña">
               <KeyRound size={18} />
             </button>

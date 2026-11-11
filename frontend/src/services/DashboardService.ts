@@ -52,7 +52,7 @@ export interface DashboardSummary {
 }
 
 export interface AttentionItem {
-  tipo: "oc_pendiente" | "oc_facturada_sin_cobro" | "factura_pendiente" | "cobro_pendiente" | "presupuesto_enviado" | "impuestos";
+  tipo: "oc_pendiente" | "oc_facturada_sin_cobro" | "factura_pendiente" | "cobro_pendiente" | "presupuesto_enviado" | "impuestos" | "banco";
   titulo: string;
   detalle: string;
   prioridad: "alta" | "media" | "baja";
@@ -126,3 +126,6 @@ export type CajaBanco =
 
 export const obtenerCajaBanco = async (anio: number, mes?: number) =>
   (await api.get<CajaBanco>("/dashboard/caja", { params: { anio, ...(mes ? { mes } : {}) } })).data;
+
+/** Números del menú: pendientes de revisar en el año (solo el dueño). */
+export const obtenerContadores = async () => (await api.get<{ cobros: number; compras: number }>("/dashboard/contadores")).data;

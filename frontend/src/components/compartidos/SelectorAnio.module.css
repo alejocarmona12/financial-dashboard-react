@@ -1,10 +1,11 @@
 .barra { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface, #fff); }
 .etiqueta { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8125rem; font-weight: 600; color: var(--text-2); }
-.grupo { display: flex; flex-wrap: wrap; gap: 6px; }
-.anio { min-width: 64px; min-height: 36px; padding: 0 14px; border: 1px solid var(--border-control, var(--border)); border-radius: 999px; background: transparent; color: var(--text); font: inherit; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; }
-.anio:hover { border-color: var(--brand); }
-.anio:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-.activo { background: var(--brand); border-color: var(--brand); color: var(--on-brand, #fff); }
+.grupo { display: flex; flex-wrap: wrap; border: 1px solid var(--border-color); border-radius: var(--radius-sm); overflow: hidden; background: var(--surface); }
+.anio { min-width: 64px; min-height: 36px; padding: 0 14px; border: 0; border-radius: 0; background: transparent; color: var(--text-2); font-family: var(--font-num); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; }
+.anio + .anio { border-left: 1px solid var(--border-color); }
+.anio:hover { color: var(--text); background: var(--surface-hover); }
+.anio:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.activo, .activo:hover { background: var(--brand); color: var(--on-brand); }
 .ayuda { margin-left: auto; color: var(--text-2); font-size: 0.75rem; }
 @media (max-width: 640px) { .ayuda { margin-left: 0; width: 100%; } }
 .extra label { display: flex; align-items: center; gap: 8px; }

@@ -21,8 +21,8 @@
 /* Bienvenida */
 .welcomeActions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .linkButton, .linkButtonPrimary { display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: var(--radius-sm); font-weight: 600; text-decoration: none; }
-.linkButtonPrimary { background: var(--brand); color: #fff; }
-.linkButtonPrimary:hover { background: var(--brand-hover); color: #fff; }
+.linkButtonPrimary { background: var(--brand); color: var(--on-brand); }
+.linkButtonPrimary:hover { background: var(--brand-hover); color: var(--on-brand); }
 .linkButton { border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); }
 .linkButton:hover { background: var(--surface-muted); color: var(--text); }
 .inlineLink { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; text-decoration: none; }
@@ -54,7 +54,7 @@
 .cycleAmount { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .track { display: block; height: 8px; border-radius: var(--radius-pill); background: var(--divider); overflow: hidden; }
 .fill { display: block; height: 100%; border-radius: var(--radius-pill); min-width: 0; transition: width 0.3s ease; }
-.barBudget { background: #7c8f5a; }
+.barBudget { background: var(--neutral-dot); }
 .barOrder { background: var(--brand); }
 .barInvoice { background: var(--accent); }
 .barCollected { background: var(--success); }
@@ -119,3 +119,4 @@
 .fueraBanco { margin: -4px 0 0; color: var(--text-2); font-size: 0.8125rem; }
 .fueraBanco strong { color: var(--text); font-variant-numeric: tabular-nums; }
 .fueraBanco a { color: inherit; }
+.page > [role="group"] { margin-bottom: 14px; }

@@ -182,3 +182,8 @@ export const existeCompra = (userId: string, c: { proveedorCuit: string; proveed
     ...(c.proveedorCuit ? {} : { proveedorNombre: c.proveedorNombre }),
     ...(excluirId ? { _id: { $ne: excluirId } } : {}),
   });
+
+/** Compras con percepciones (otros tributos) que todavía no se dijo si son de IVA o de IIBB. */
+export const FILTRO_PERCEPCIONES_SIN_CLASIFICAR = {
+  $expr: { $gt: [{ $subtract: [{ $subtract: ["$otrosTributos", { $ifNull: ["$percepcionIva", 0] }] }, { $ifNull: ["$percepcionIibb", 0] }] }, 0.009] },
+};

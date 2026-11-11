@@ -2,6 +2,10 @@ import { Router, Response } from "express";
 import { protect, AuthRequest } from "../middleware/authMiddleware";
 import { resumenFiscal } from "../services/tableroService";
 import { cajaBanco } from "../services/resumenBancoService";
+import { Types } from "mongoose";
+import Compra from "../Models/Compra";
+import MovimientoBancario from "../Models/MovimientoBancario";
+import { FILTRO_PERCEPCIONES_SIN_CLASIFICAR } from "../services/compraService";
 import { responderErrorGuardado } from "../utils/httpErrors";
 import { DatosInvalidosError } from "../utils/validation";
 import {
@@ -37,6 +41,21 @@ router.get("/caja", async (req: AuthRequest, res: Response) => {
     res.json(await cajaBanco(req.userId!, anio, mes));
   } catch (error) {
     responderErrorGuardado(res, error, "No se pudo cargar la caja del banco.");
+  }
+});
+// GET /contadores — números chicos del menú: lo que está pendiente de revisar (año en curso).
+router.get("/contadores", async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = new Types.ObjectId(req.userId);
+    const anio = new Date().getUTCFullYear();
+    const rango = { $gte: new Date(Date.UTC(anio, 0, 1)), $lt: new Date(Date.UTC(anio + 1, 0, 1)) };
+    const [cobrosSinOrden, percepcionesSinClasificar] = await Promise.all([
+      MovimientoBancario.countDocuments({ userId, categoria: "cobro", cobroId: { $exists: false }, fecha: rango }),
+      Compra.countDocuments({ userId, fecha: rango, ...FILTRO_PERCEPCIONES_SIN_CLASIFICAR }),
+    ]);
+    res.json({ cobros: cobrosSinOrden, compras: percepcionesSinClasificar });
+  } catch (error) {
+    responderErrorGuardado(res, error, "No se pudieron obtener los pendientes.");
   }
 });
 router.get("/", obtenerResumenDashboard);

@@ -2,13 +2,13 @@ import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieCh
 import type { FinancialRecord } from "../../types/FinancialRecord";
 import { Card, EmptyState } from "../ui";
 import { formatMoney } from "../../utils/format";
+import { colorToken } from "../../utils/tema";
+import { useTema } from "../../hooks/useTema";
 import styles from "./FinancialCharts.module.css";
 
 const MONTHS = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
-// Paleta de la marca para categorías (verde, ámbar, azul acero, terracota, oliva, gris).
-const COLORS = ["#47641f", "#d39317", "#2d6187", "#c2593f", "#7c8f5a", "#8a948b"];
-const INCOME = "#47641f";
-const EXPENSE = "#e3a592";
+// Colores de los tokens (cambian con el modo claro/oscuro): verde, ámbar, azul, rojo, gris.
+const TOKENS_CATEGORIAS = ["--brand", "--accent", "--info", "--danger", "--neutral-dot", "--text-disabled"];
 
 const compact = (value: number) =>
   Math.abs(value) >= 1_000_000 ? `$${(value / 1_000_000).toLocaleString("es-AR", { maximumFractionDigits: 1 })} M` : Math.abs(value) >= 1_000 ? `$${Math.round(value / 1_000)} k` : `$${value}`;
@@ -19,6 +19,11 @@ interface Props {
 }
 
 export default function FinancialCharts({ records, year }: Props) {
+  useTema(); // vuelve a dibujar con los colores del modo elegido
+  const INCOME = colorToken("--chart-income");
+  const EXPENSE = colorToken("--chart-expense");
+  const GRID = colorToken("--chart-grid");
+  const COLORS = TOKENS_CATEGORIAS.map((t) => colorToken(t));
   const yearKey = String(year);
   const yearRecords = records.filter((record) => record.date.slice(0, 4) === yearKey);
 
@@ -57,7 +62,7 @@ export default function FinancialCharts({ records, year }: Props) {
         <div className={styles.chart}>
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={monthly} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-              <CartesianGrid vertical={false} stroke="#eef0ea" />
+              <CartesianGrid vertical={false} stroke={GRID} />
               <XAxis dataKey="name" tickLine={false} axisLine={false} fontSize={12} />
               <YAxis tickFormatter={compact} tickLine={false} axisLine={false} fontSize={12} width={64} />
               <Tooltip {...tooltip} />
@@ -70,7 +75,7 @@ export default function FinancialCharts({ records, year }: Props) {
         <div className={styles.chart}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={monthly} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-              <CartesianGrid vertical={false} stroke="#eef0ea" />
+              <CartesianGrid vertical={false} stroke={GRID} />
               <XAxis dataKey="name" tickLine={false} axisLine={false} fontSize={12} />
               <YAxis tickFormatter={compact} tickLine={false} axisLine={false} fontSize={12} width={64} />
               <Tooltip {...tooltip} />

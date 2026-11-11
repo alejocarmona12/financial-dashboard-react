@@ -11,19 +11,18 @@ import {
   Clock,
   FileText,
   Fuel,
-  Landmark,
   LineChart,
-  Wallet,
   PiggyBank,
-  ReceiptText,
   RefreshCw,
-  Scale,
   ShoppingCart,
   TrendingDown,
   TrendingUp,
 } from "lucide-react";
 import { obtenerCajaBanco, obtenerResumenDashboard, obtenerResumenFiscal, type AttentionItem, type CajaBanco, type DashboardSummary, type ResumenFiscal, type TipoCaja } from "../services/DashboardService";
 import { Button, Card, EmptyState, ErrorMessage, KpiCard, PageHeader, Skeleton, StatusBadge, Tabs } from "../components/ui";
+import { CifrasPrincipales, ComoVieneElAnio, SaldoMensual, UltimosCobros } from "../components/dashboard/Resumen";
+import { listarCobros } from "../services/CobroService";
+import type { Cobro } from "../types/Cobro";
 import SelectorAnio from "../components/compartidos/SelectorAnio";
 import { useAnioTrabajo } from "../utils/anioTrabajo";
 import { formatDate, formatLiters, formatMoney } from "../utils/format";
@@ -52,6 +51,7 @@ export default function Dashboard() {
   const [data, setData] = useState<DashboardSummary | null>(null);
   const [fiscal, setFiscal] = useState<ResumenFiscal | null>(null);
   const [caja, setCaja] = useState<CajaBanco | null>(null);
+  const [cobros, setCobros] = useState<Cobro[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
@@ -63,12 +63,18 @@ export default function Dashboard() {
     setError("");
     const mes = month === "year" ? undefined : Number(month) + 1;
     // La caja del banco es un agregado: si falla, el resto del Centro de Control se muestra igual.
-    Promise.all([obtenerResumenDashboard(month, year), obtenerResumenFiscal(year, mes), obtenerCajaBanco(year, mes).catch(() => null)])
-      .then(([response, resumen, cajaBanco]) => {
+    Promise.all([
+      obtenerResumenDashboard(month, year),
+      obtenerResumenFiscal(year, mes),
+      obtenerCajaBanco(year, mes).catch(() => null),
+      listarCobros().then((r) => r.cobros).catch(() => [] as Cobro[]),
+    ])
+      .then(([response, resumen, cajaBanco, listaCobros]) => {
         if (!active) return;
         setData(response);
         setFiscal(resumen);
         setCaja(cajaBanco);
+        setCobros(listaCobros);
         setUpdatedAt(new Date());
       })
       .catch(() => {
@@ -118,7 +124,26 @@ export default function Dashboard() {
         <WelcomeState />
       ) : data ? (
         <div className={`${styles.stack} ${loading ? styles.refreshing : ""}`} aria-busy={loading}>
-          {fiscal && <FacturadoPanel fiscal={fiscal} label={label} />}
+          <CifrasPrincipales fiscal={fiscal} caja={caja} label={label} />
+
+          <div className={styles.row}>
+            <SaldoMensual caja={caja} year={year} />
+            <ComoVieneElAnio fiscal={fiscal} />
+          </div>
+
+          <div className={styles.row}>
+            <AttentionPanel items={[
+              ...(fiscal?.avisos ?? []).map((a): AttentionItem => ({ tipo: "impuestos", id: a.id, titulo: a.id === "iva-mes" ? `${a.titulo}: ${formatMoney(fiscal?.iva.aPagar ?? 0)}` : a.titulo, detalle: a.detalle, ruta: a.ruta, prioridad: a.prioridad })),
+              ...(caja?.hayDatos && caja.cobrosSinOrden.cantidad
+                ? [{ tipo: "banco" as const, id: "cobros-sin-orden", titulo: `${caja.cobrosSinOrden.cantidad} transferencias de clientes sin orden de pago`, detalle: "Entraron al banco y no se cruzaron con ningún cobro cargado.", ruta: "/banco", prioridad: "media" as const, importe: caja.cobrosSinOrden.importe }]
+                : []),
+              ...data.attention,
+            ]} />
+            <UltimosCobros cobros={cobros} />
+          </div>
+
+          <h2 className={styles.sectionTitle}>Más detalle <small>{label}</small></h2>
+          {fiscal && <FacturadoPanel fiscal={fiscal} />}
 
           <CajaPanel data={data} caja={caja} label={label} mes={month === "year" ? null : Number(month) + 1} />
 
@@ -127,13 +152,7 @@ export default function Dashboard() {
             <CommercialCycle cycle={data.cycle} />
           </div>
 
-          <div className={styles.row}>
-            <AttentionPanel items={[
-              ...(fiscal?.avisos ?? []).map((a): AttentionItem => ({ tipo: "impuestos", id: a.id, titulo: a.id === "iva-mes" ? `${a.titulo}: ${formatMoney(fiscal?.iva.aPagar ?? 0)}` : a.titulo, detalle: a.detalle, ruta: a.ruta, prioridad: a.prioridad })),
-              ...data.attention,
-            ]} />
-            <FuelPanel fuel={data.fuel} label={label} />
-          </div>
+          <FuelPanel fuel={data.fuel} label={label} />
 
           <RecentActivity items={data.recentActivity} />
         </div>
@@ -142,42 +161,21 @@ export default function Dashboard() {
   );
 }
 
-function FacturadoPanel({ fiscal, label }: { fiscal: ResumenFiscal; label: string }) {
-  const g = fiscal.ganancias;
+function FacturadoPanel({ fiscal }: { fiscal: ResumenFiscal }) {
   const r = fiscal.rentabilidad;
   return (
-    <>
-      <h2 className={styles.sectionTitle}>Facturado <small>Según ARCA, sin IVA · {label}</small></h2>
-      <section className={styles.kpis} aria-label="Facturado según ARCA">
-        <KpiCard label="Ventas" value={formatMoney(fiscal.ventas.neto)} detail={`${fiscal.ventas.cantidad} comprobantes emitidos`} tone="positive" icon={<ReceiptText size={16} />} to="/compras" />
-        <KpiCard label="Compras y gastos" value={formatMoney(fiscal.compras.gasto)} detail={`${fiscal.compras.cantidad} comprobantes recibidos`} tone="negative" icon={<ShoppingCart size={16} />} to="/compras" />
-        <KpiCard label="Resultado facturado" value={formatMoney(fiscal.resultadoFacturado)} detail="Ventas menos compras (antes de sueldos e impuestos)" tone="brand" valueTone={fiscal.resultadoFacturado > 0 ? "positive" : fiscal.resultadoFacturado < 0 ? "negative" : undefined} icon={<LineChart size={16} />} />
-        <KpiCard
-          label={`IVA · ${fiscal.iva.etiqueta}`}
-          value={fiscal.iva.aPagar > 0 ? formatMoney(fiscal.iva.aPagar) : formatMoney(fiscal.iva.aFavorAlCierre)}
-          detail={fiscal.iva.aPagar > 0 ? `A pagar estimado${fiscal.iva.provisorio ? " · provisorio" : ""}` : "Saldo a favor"}
-          tone={fiscal.iva.aPagar > 0 ? "warning" : "positive"}
-          icon={<Landmark size={16} />}
-          to="/impuestos"
-        />
-        <KpiCard
-          label={`Ganancias ${fiscal.anio}`}
-          value={g.faltanDatos ? "Faltan datos" : formatMoney(Math.abs(g.saldo ?? 0))}
-          detail={g.faltanDatos ? `Ganancia neta a la fecha ${formatMoney(g.gananciaNeta)}` : (g.saldo ?? 0) > 0 ? `A pagar · impuesto ${formatMoney(g.impuesto ?? 0)}` : "A favor"}
-          tone={g.faltanDatos ? "neutral" : (g.saldo ?? 0) > 0 ? "negative" : "positive"}
-          icon={<Scale size={16} />}
-          to="/impuestos?ver=ganancias"
-        />
-        <KpiCard
-          label="Rentabilidad de máquinas"
-          value={r.ingresos ? formatMoney(r.margen) : "Sin trabajos"}
-          detail={r.ingresos ? `Margen operativo${pct(r.margenPorcentaje)}${r.mejor ? ` · mejor: ${r.mejor.nombre}` : ""}${r.peor ? ` · menor: ${r.peor.nombre}` : ""}` : "Cargá los trabajos para ver cuánto deja cada máquina"}
-          tone="info"
-          icon={<PiggyBank size={16} />}
-          to="/rentabilidad"
-        />
-      </section>
-    </>
+    <section className={styles.kpis} aria-label="Facturado según ARCA">
+      <KpiCard label="Compras y gastos" value={formatMoney(fiscal.compras.gasto)} detail={`${fiscal.compras.cantidad} comprobantes recibidos`} tone="neutral" icon={<ShoppingCart size={16} />} to="/compras" />
+      <KpiCard label="Resultado facturado" value={formatMoney(fiscal.resultadoFacturado)} detail="Ventas menos compras, antes de sueldos e impuestos" tone={fiscal.resultadoFacturado >= 0 ? "positive" : "negative"} icon={<LineChart size={16} />} />
+      <KpiCard
+        label="Rentabilidad de máquinas"
+        value={r.ingresos ? formatMoney(r.margen) : "Sin trabajos"}
+        detail={r.ingresos ? `Margen operativo${pct(r.margenPorcentaje)}${r.mejor ? ` · mejor: ${r.mejor.nombre}` : ""}${r.peor ? ` · menor: ${r.peor.nombre}` : ""}` : "Cargá los trabajos para ver cuánto deja cada máquina"}
+        tone="neutral"
+        icon={<PiggyBank size={16} />}
+        to="/rentabilidad"
+      />
+    </section>
   );
 }
 
@@ -254,8 +252,6 @@ function CajaPanel({ data, caja, label, mes }: { data: DashboardSummary; caja: C
   if (caja.mesesSinDatos.length) avisos.push(`Faltan los resúmenes de ${caja.mesesSinDatos.map((m) => MONTHS[m - 1].toLowerCase()).join(", ")}: los totales están incompletos.`);
   if (caja.cobrosSinOrden.cantidad) avisos.push(<>Entraron {caja.cobrosSinOrden.cantidad} transferencias de clientes ({formatMoney(caja.cobrosSinOrden.importe)}) que no tienen orden de pago cargada. <Link to="/banco">Ver en Banco</Link></>);
   if (caja.saldosIncompletos) avisos.push("Algunos días del resumen no permiten calcular el saldo exacto: revisá el resumen en Banco.");
-  const neto = caja.neto;
-
   return (
     <>
       <h2 className={styles.sectionTitle}>Caja <small>Lo que entró y salió del Banco Macro · {label} · movimientos hasta el {formatDate(caja.hasta)}</small></h2>
@@ -264,16 +260,7 @@ function CajaPanel({ data, caja, label, mes }: { data: DashboardSummary; caja: C
       )}
       <section className={styles.kpis} aria-label="Caja según el banco">
         <KpiCard label="Entró al banco" value={formatMoney(caja.entradas)} detail={resumirTipos(caja.entradasPorTipo)} tone="positive" icon={<TrendingUp size={16} />} to="/banco" />
-        <KpiCard label="Salió del banco" value={formatMoney(caja.salidas)} detail={resumirTipos(caja.salidasPorTipo, 3)} tone="negative" icon={<TrendingDown size={16} />} to="/banco" />
-        <KpiCard
-          label="Saldo en el banco"
-          value={caja.saldoFinal === null ? "—" : formatMoney(caja.saldoFinal)}
-          detail={caja.saldoInicial === null ? "Sin saldo inicial" : `Empezó en ${formatMoney(caja.saldoInicial)} · ${neto === 0 ? "sin cambios" : `${neto > 0 ? "aumentó" : "bajó"} ${formatMoney(Math.abs(neto))}`}`}
-          tone="brand"
-          valueTone={neto > 0 ? "positive" : neto < 0 ? "negative" : undefined}
-          icon={<Wallet size={16} />}
-          to="/banco"
-        />
+        <KpiCard label="Salió del banco" value={formatMoney(caja.salidas)} detail={resumirTipos(caja.salidasPorTipo, 3)} tone="neutral" icon={<TrendingDown size={16} />} to="/banco" />
         {pendiente}
       </section>
       {(caja.efectivoCobrado.importe > 0 || caja.chequesEnCartera.importe > 0) && (
@@ -379,7 +366,7 @@ function AttentionPanel({ items }: { items: AttentionItem[] }) {
   return (
     <Card
       className={styles.wide}
-      title="Requiere atención"
+      title="Para resolver"
       actions={items.length > 0 ? <span className={styles.countBadge}>{items.length} {items.length === 1 ? "pendiente" : "pendientes"}</span> : undefined}
     >
       {items.length === 0 ? (

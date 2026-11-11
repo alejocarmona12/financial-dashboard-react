@@ -1,76 +1,87 @@
 /* =====================================================================
-   SISTEMA VISUAL — Ledesma · Poda y Servicios
-   Colores tomados del logo. Usá siempre estos tokens en lugar de valores
-   sueltos para que todas las pantallas se vean coherentes.
+   SISTEMA VISUAL "E · Sobria" — Ledesma · Poda y Servicios
+   Verde noche del logo + un toque de amarillo maquinaria. Un solo color de
+   acento (verde); verde/amarillo/rojo solo para estados (bien, atención,
+   problema). Usá siempre estos tokens: así funcionan el modo claro y el oscuro.
+   Modo oscuro: <html data-theme="dark"> (lo pone utils/tema.ts).
    ===================================================================== */
 :root {
-  /* Navegación (fondo oscuro como el del logo) */
-  --sidebar-bg: #0f1411;
-  --sidebar-hover: #1b231d;
-  --sidebar-active: #232d25;
-  --sidebar-border: #1f2821;
-  --sidebar-text: #c9d1c7;
-  --sidebar-muted: #7e8a7f;
+  /* Navegación (verde noche, como el fondo del logo) */
+  --sidebar-bg: #16221a;
+  --sidebar-hover: #1f2d23;
+  --sidebar-active: #24342a;
+  --sidebar-border: #26342a;
+  --sidebar-text: #c9d2c6;
+  --sidebar-muted: #8a978b;
+  --sidebar-strong: #ffffff;
 
   /* Marca */
-  --brand: #47641f;          /* verde de cultivo: acciones principales */
-  --brand-hover: #3a5219;
-  --brand-soft: #eef2e6;
-  --brand-ring: #e3ead5;
-  --accent: #d39317;         /* amarillo maquinaria: solo detalles */
+  --brand: #3d6a22;          /* verde: acciones principales, gráficos */
+  --brand-hover: #32581b;
+  --brand-soft: #e5eedb;
+  --brand-ring: #d6e4c6;
+  --on-brand: #ffffff;       /* texto sobre --brand */
+  --accent: #d6991c;         /* amarillo maquinaria: solo detalles */
+  --on-accent: #16221a;
 
   /* Superficies y texto */
-  --bg-app: #f5f6f2;
+  --bg-app: #f3f5f0;
   --surface: #ffffff;
-  --surface-muted: #f8f9f6;
-  --border-color: #e2e5dd;
-  --border-strong: #d5d9cf;
-  --border-control: #8a9389; /* bordes de campos: contraste 3:1 sobre blanco (WCAG 1.4.11) */
-  --divider: #eef0ea;
-  --text: #1a201b;
-  --text-2: #5e695f;
+  --surface-muted: #f7f8f4;
+  --surface-hover: #f1f4ec;
+  --border-color: #e1e5dc;
+  --border-strong: #d3d8cc;
+  --border-control: #8a9389; /* bordes de campos: contraste 3:1 sobre la superficie */
+  --divider: #edf0e8;
+  --text: #172019;
+  --text-2: #5c685d;
   --text-disabled: #9aa59b;
 
-  /* Estados (texto oscuro sobre fondo suave + punto de color) */
-  --success: #1e7a52;
-  --success-soft: #e6f2ec;
-  --success-text: #17603f;
-  --danger: #c23b2a;
-  --danger-soft: #fbece9;
-  --danger-text: #9a2e1f;
-  --warning: #9a610b;
-  --warning-soft: #fdf3e0;
+  /* Estados: punto o texto de color, fondo suave */
+  --success: #2f7d4f;
+  --success-soft: #e5f2ea;
+  --success-text: #1f6640;
+  --danger: #b3402c;
+  --danger-soft: #fbebe7;
+  --danger-text: #93321f;
+  --danger-border: #f0c9c2;
+  --warning: #9a650a;
+  --warning-soft: #fcf2dc;
   --warning-text: #7a4f08;
-  --warning-dot: #d39317;
+  --warning-dot: #d6991c;
   --info: #2d6187;
   --info-soft: #e8f0f7;
   --info-text: #24506f;
-  --neutral-soft: #eef0ea;
+  --neutral-soft: #edf0e8;
   --neutral-text: #4a544b;
   --neutral-dot: #8a948b;
 
   /* Gráficos */
-  --chart-income: #47641f;
-  --chart-expense: #e3a592;
+  --chart-income: #3d6a22;
+  --chart-expense: #d9a54a;
+  --chart-grid: #e1e5dc;
+  --chart-fill: #e5eedb;
 
-  /* Tipografía */
-  --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* Tipografía: Hanken Grotesk para textos, JetBrains Mono para importes */
+  --font-sans: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-num: var(--font-mono);
   --text-xs: 11.5px;
   --text-sm: 12.5px;
   --text-base: 14px;
   --text-lg: 16px;
   --text-xl: 22px;
-  --text-2xl: 26px;
+  --text-2xl: 28px;
 
   /* Bordes, sombras y espacios */
   --radius-sm: 8px;
   --radius: 12px;
   --radius-lg: 16px;
   --radius-pill: 999px;
-  --shadow-sm: 0 1px 2px rgba(26, 32, 27, 0.06);
-  --shadow-md: 0 4px 14px rgba(26, 32, 27, 0.07);
-  --shadow-lg: 0 18px 44px rgba(15, 20, 17, 0.18);
+  --shadow-sm: 0 1px 2px rgba(23, 32, 25, 0.05);
+  --shadow-md: 0 4px 14px rgba(23, 32, 25, 0.07);
+  --shadow-lg: 0 18px 44px rgba(10, 16, 12, 0.2);
+  --overlay: rgba(10, 16, 12, 0.5);
   --focus-ring: 0 0 0 3px var(--brand-ring);
   --space-xs: 0.5rem;
   --space-sm: 1rem;
@@ -81,15 +92,14 @@
   --sidebar-width: 248px;
 
   /* ---------------------------------------------------------------
-     Alias de compatibilidad: los módulos que todavía no se rediseñaron
-     usan estos nombres. Apuntan a la paleta nueva para que todo el
-     sistema cambie de color sin romper nada. Se eliminarán al migrar
-     cada módulo.
+     Alias: nombres que usan módulos anteriores. Apuntan a la paleta
+     actual, así todo cambia junto (también en modo oscuro).
      --------------------------------------------------------------- */
+  --bg: var(--bg-app);
   --bg-main: var(--bg-app);
   --bg-card: var(--surface);
   --bg-input: var(--surface);
-  --bg-hover: var(--surface-muted);
+  --bg-hover: var(--surface-hover);
   --bg-table-header: var(--surface-muted);
   --text-main: var(--text);
   --text-muted: var(--text-2);
@@ -99,4 +109,66 @@
   --border: var(--border-color);
   --border-glow: 1px solid var(--border-color);
   --shadow-card: var(--shadow-sm);
+  --positive: var(--success);
+  --negative: var(--danger);
+  --warning-strong: var(--warning-text);
+  color-scheme: light;
+}
+
+/* Modo oscuro: mismos colores de marca, adaptados a fondo negro verdoso. */
+:root[data-theme="dark"] {
+  --sidebar-bg: #0a100c;
+  --sidebar-hover: #142019;
+  --sidebar-active: #1c2a20;
+  --sidebar-border: #1d2820;
+  --sidebar-text: #c3ccc0;
+  --sidebar-muted: #7f8c80;
+
+  --brand: #8fc45c;
+  --brand-hover: #a3d272;
+  --brand-soft: #1e2c1c;
+  --brand-ring: #2f4526;
+  --on-brand: #0e1511;
+  --accent: #e6b13f;
+
+  --bg-app: #0e1511;
+  --surface: #161f19;
+  --surface-muted: #1a241d;
+  --surface-hover: #1d2820;
+  --border-color: #26322a;
+  --border-strong: #2f3d33;
+  --border-control: #5d6b5f;
+  --divider: #1f2a22;
+  --text: #e7ece4;
+  --text-2: #9aa79b;
+  --text-disabled: #66736a;
+
+  --success: #6cc28c;
+  --success-soft: #173022;
+  --success-text: #8fd6a8;
+  --danger: #e57b62;
+  --danger-soft: #3a1c16;
+  --danger-text: #f0a08c;
+  --danger-border: #5a2a20;
+  --warning: #e6b13f;
+  --warning-soft: #33270f;
+  --warning-text: #f0c870;
+  --warning-dot: #e6b13f;
+  --info: #7fb2d9;
+  --info-soft: #15283a;
+  --info-text: #a6cbe8;
+  --neutral-soft: #1f2a22;
+  --neutral-text: #b9c4ba;
+  --neutral-dot: #7f8c80;
+
+  --chart-income: #8fc45c;
+  --chart-expense: #c99a45;
+  --chart-grid: #26322a;
+  --chart-fill: #1e2c1c;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 18px 44px rgba(0, 0, 0, 0.5);
+  --overlay: rgba(0, 0, 0, 0.6);
+  color-scheme: dark;
 }

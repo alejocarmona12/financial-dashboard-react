@@ -26,7 +26,7 @@ export default function KpiCard({ label, value, detail, icon, tone = "neutral", 
         {icon && <span className={styles.kpiIcon} aria-hidden="true">{icon}</span>}
       </span>
       <span className={valueClass}>{value}</span>
-      {detail && <span className={styles.kpiDetail}>{detail}</span>}
+      {detail && <span className={styles.kpiDetail}>{tone !== "neutral" && <span className={styles.kpiDot} aria-hidden="true" />}<span>{detail}</span></span>}
     </>
   );
 

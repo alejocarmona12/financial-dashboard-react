@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Menu } from "lucide-react";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import Sidebar from "./Sidebar";
+import api from "../../services/Api";
+import { guardarSesion, inicioPara, leerSesion, puedeVerRuta, type Rol } from "../../utils/permisos";
 import styles from "./AppShell.module.css";
 
 export default function AppShell() {
@@ -21,6 +23,26 @@ export default function AppShell() {
     window.scrollTo({ top: 0 });
     mainRef.current?.focus({ preventScroll: true });
   }, [location.pathname]);
+
+  // La sesión guardada en la pestaña puede quedar desactualizada (por ejemplo, si en la misma
+  // pestaña se entró con otro usuario). Al abrir, se confirma con el servidor quién es y qué rol
+  // tiene; si no coincide, se corrige y se lleva al inicio de ese rol.
+  useEffect(() => {
+    let vigente = true;
+    api
+      .get<{ name: string; email: string; rol: Rol; debeCambiarPassword: boolean }>("/auth/perfil")
+      .then(({ data }) => {
+        if (!vigente) return;
+        const guardada = leerSesion();
+        if (guardada.rol === data.rol && guardada.email === data.email && guardada.name === data.name) return;
+        guardarSesion({ email: data.email, name: data.name, rol: data.rol, debeCambiarPassword: data.debeCambiarPassword });
+        window.location.assign(puedeVerRuta(window.location.pathname, data.rol) ? window.location.pathname : inicioPara(data.rol));
+      })
+      .catch(() => undefined);
+    return () => {
+      vigente = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!menuOpen) return;
