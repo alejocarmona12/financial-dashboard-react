@@ -76,6 +76,14 @@ const gruposDuenio: NavGroup[] = [
       { label: "Mantenimiento", to: "/mantenimiento", Icon: Cog },
     ],
   },
+  {
+    // El dueño ve también lo que ven el contador y el personal de mantenimiento.
+    label: "Paneles",
+    items: [
+      { label: "Panel del contador", to: "/panel-contador", Icon: Gauge },
+      { label: "Panel de mantenimiento", to: "/panel-mantenimiento", Icon: Gauge },
+    ],
+  },
 ];
 
 // Menú propio del contador: solo lo fiscal.

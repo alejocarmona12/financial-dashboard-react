@@ -1,11 +1,13 @@
 import { Router, Response } from "express";
+import multer from "multer";
 import { Types } from "mongoose";
 import Cobro from "../Models/Cobro";
 import Factura from "../Models/Factura";
 import Retencion from "../Models/Retencion";
 import { protect, AuthRequest } from "../middleware/authMiddleware";
 import { responderErrorGuardado } from "../utils/httpErrors";
-import { fecha, round2, validarIdParam } from "../utils/validation";
+import { DatosInvalidosError, fecha, round2, validarIdParam } from "../utils/validation";
+import { analizarCertificados, aplicarCertificados } from "../services/certificadoRetencionService";
 import { actualizarCheque, aplicacionesDe, cobroComoDatos, eliminarCobro, guardarCobro, obtenerPlazoCobro, vencimientoCobro } from "../services/cobroService";
 
 // /api/cobros — órdenes de pago, facturas pendientes y retenciones (saldo a favor).
@@ -18,6 +20,34 @@ const rangoFechas = (q: Record<string, string | undefined>, campo: string) =>
   q.desde || q.hasta
     ? { [campo]: { ...(q.desde ? { $gte: fecha(q.desde, "Desde") } : {}), ...(q.hasta ? { $lte: fecha(q.hasta, "Hasta") } : {}) } }
     : {};
+
+// Certificados de retención en PDF: vista previa (no guarda) y aplicación de los cambios seguros.
+const subirCertificados = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024, files: 60 },
+  fileFilter: (_req, file, cb) => cb(null, /\.pdf$/i.test(file.originalname) || file.mimetype === "application/pdf"),
+});
+const certificadosDe = (req: AuthRequest) => {
+  const archivos = Array.isArray(req.files) ? req.files : [];
+  if (!archivos.length) throw new DatosInvalidosError("Elegí los certificados de retención en PDF.");
+  return archivos.map((f) => ({ nombre: f.originalname, contenido: f.buffer }));
+};
+
+router.post("/certificados/analizar", subirCertificados.array("archivos", 60), async (req: AuthRequest, res: Response) => {
+  try {
+    res.json(await analizarCertificados(req.userId!, certificadosDe(req)));
+  } catch (error) {
+    responderErrorGuardado(res, error, "No se pudieron leer los certificados.");
+  }
+});
+
+router.post("/certificados/aplicar", subirCertificados.array("archivos", 60), async (req: AuthRequest, res: Response) => {
+  try {
+    res.json(await aplicarCertificados(req.userId!, certificadosDe(req)));
+  } catch (error) {
+    responderErrorGuardado(res, error, "No se pudieron aplicar los certificados.");
+  }
+});
 
 // Facturas con saldo por cobrar. "comprometido" incluye OP pendientes de acreditar (para no aplicar dos veces).
 router.get("/facturas-pendientes", async (req: AuthRequest, res: Response) => {

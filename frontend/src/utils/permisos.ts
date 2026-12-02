@@ -53,8 +53,8 @@ const PERMISOS: Record<Modulo, { ver: Rol[]; editar: Rol[] }> = {
   mantenimiento: { ver: [D, M], editar: [D, M] },
   configuracion: { ver: [D], editar: [D] },
   usuarios: { ver: [D], editar: [D] },
-  panelContador: { ver: [C], editar: [C] },
-  panelMantenimiento: { ver: [M], editar: [M] },
+  panelContador: { ver: [D, C], editar: [D, C] },
+  panelMantenimiento: { ver: [D, M], editar: [D, M] },
   rentabilidad: { ver: [D], editar: [D] },
   banco: { ver: [D, C], editar: [D, C] },
 };

@@ -5,7 +5,7 @@ import Cobro from "../Models/Cobro";
 import { CuentaBancaria, Empresa, Maquina } from "../Models/catalogos";
 import { leerTextoPdf } from "../utils/pdfTexto";
 import { DatosInvalidosError, digitosCuit, round2 } from "../utils/validation";
-import { registrarCarga } from "./combustibleService";
+import { ajustarCargasAlPago, registrarCarga } from "./combustibleService";
 
 // ======================================================================
 // Resumen del banco (Banco Macro, "Últimos Movimientos" en PDF).
@@ -287,6 +287,7 @@ export const crearCargasDesdeBanco = async (userIdRaw: string, movimientoIds: st
       await registrarCarga(userIdRaw, { fecha: new Date(p.fecha).toISOString().slice(0, 10), tipo: c.tipo, equipo: c.equipo, operador: "Sin dato", litros: c.litros, precioLitro: p.propuesta.precioLitro, maquinaId: c.maquinaId, observaciones: c.observaciones }, { movimientoBancarioId: new Types.ObjectId(p.movimientoId) });
       creadas++;
     }
+    await ajustarCargasAlPago(userIdRaw, p.movimientoId);
   }
   return { pagos: pendientes.length, creadas };
 };

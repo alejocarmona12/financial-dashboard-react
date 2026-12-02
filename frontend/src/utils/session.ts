@@ -77,18 +77,26 @@ export const guardarDatosSesion = (token: string | null, datos: DatosSesion) => 
 export const renovarToken = (nuevo: string) => {
   const anterior = leerToken();
   if (!anterior || !nuevo || anterior === nuevo) return;
+  // Solo se acepta si es del mismo usuario: nunca se cambia de usuario sin iniciar sesión.
+  const usuarioDe = (token: string) => leerPayload(token)?.id;
+  if (!usuarioDe(nuevo) || usuarioDe(nuevo) !== usuarioDe(anterior)) return;
   escribir(sessionStorage, CLAVE_TOKEN, nuevo);
   if (leer(localStorage, CLAVE_TOKEN) === anterior) escribir(localStorage, CLAVE_TOKEN, nuevo);
 };
 
-/** Lee el vencimiento del token (JWT) sin validarlo: la validación real la hace el servidor. */
-const tokenExpiration = (token: string): number | null => {
+/** Datos del token (JWT) sin validarlo: la validación real la hace el servidor. */
+function leerPayload(token: string): { id?: string; exp?: number } | null {
   try {
-    const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))) as { exp?: number };
-    return typeof payload.exp === "number" ? payload.exp * 1000 : null;
+    return JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))) as { id?: string; exp?: number };
   } catch {
     return null;
   }
+}
+
+/** Vencimiento del token (JWT) sin validarlo. */
+const tokenExpiration = (token: string): number | null => {
+  const exp = leerPayload(token)?.exp;
+  return typeof exp === "number" ? exp * 1000 : null;
 };
 
 export type SessionState = "valid" | "expired" | "none";

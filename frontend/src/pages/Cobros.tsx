@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Banknote, Clock, Pencil, Plus, ReceiptText, RefreshCw, Scale, Trash2, Wallet } from "lucide-react";
+import { Banknote, Clock, FileCheck, Pencil, Plus, ReceiptText, RefreshCw, Scale, Trash2, Wallet } from "lucide-react";
 import { Button, Card, EmptyState, EnlaceCorreo, ErrorMessage, KpiCard, PageHeader, Skeleton, StatusBadge, Table, Tabs, cell, useFeedback } from "../components/ui";
 import ModalCobro, { type CatalogosCobro } from "../components/cobros/ModalCobro";
 import ModalFacturaCobro, { type FacturaEditable } from "../components/cobros/ModalFacturaCobro";
 import ChequesSeccion from "../components/cobros/ChequesSeccion";
+import ModalCertificados from "../components/cobros/ModalCertificados";
 import styles from "../components/cobros/Cobros.module.css";
 import type { Cobro, FacturaPendiente, ResumenCobros, RetencionListado } from "../types/Cobro";
 import type { Cliente, CuentaBancaria, TipoRetencion } from "../types/Configuracion";
@@ -45,6 +46,7 @@ export default function Cobros() {
   const [error, setError] = useState("");
   const [modalCobro, setModalCobro] = useState<{ open: boolean; cobro: Cobro | null; factura?: string }>({ open: false, cobro: null });
   const [modalFactura, setModalFactura] = useState<{ open: boolean; factura: FacturaEditable | null }>({ open: false, factura: null });
+  const [modalCertificados, setModalCertificados] = useState(false);
 
   const cargar = useCallback(async () => {
     try {
@@ -173,6 +175,7 @@ export default function Cobros() {
         description="Órdenes de pago de los clientes: qué facturas pagan, qué se retuvo y cómo pagaron el neto (transferencia, cheques o efectivo)."
         actions={
           <>
+            <Button variant="secondary" icon={<FileCheck size={18} />} onClick={() => setModalCertificados(true)}>Leer certificados</Button>
             <Button variant="secondary" icon={<ReceiptText size={18} />} onClick={() => setModalFactura({ open: true, factura: null })}>Cargar factura</Button>
             <Button icon={<Plus size={18} />} onClick={() => setModalCobro({ open: true, cobro: null })}>Registrar orden de pago</Button>
           </>
@@ -359,6 +362,11 @@ export default function Cobros() {
         ordenes={ordenes}
         onClose={() => setModalFactura({ open: false, factura: null })}
         onSaved={() => void guardado()}
+      />
+      <ModalCertificados
+        open={modalCertificados}
+        onClose={() => setModalCertificados(false)}
+        onApplied={() => { setModalCertificados(false); void cargar(); }}
       />
     </div>
   );

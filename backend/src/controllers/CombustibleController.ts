@@ -7,7 +7,7 @@ import {
 } from "../services/financialMovementService";
 import { pick } from "../utils/pick";
 import { responderErrorGuardado } from "../utils/httpErrors";
-import { registrarCarga, validarCarga } from "../services/combustibleService";
+import { ajustarCargasAlPago, registrarCarga, validarCarga } from "../services/combustibleService";
 
 const CAMPOS_CARGA = [
   "fecha",
@@ -118,6 +118,10 @@ export const actualizarCarga = async (
     }
 
     await syncCombustibleMovement(carga);
+    // Si la carga viene de un pago del banco, el total vuelve a cuadrar con lo pagado.
+    if (carga.movimientoBancarioId && (await ajustarCargasAlPago(req.userId!, carga.movimientoBancarioId))) {
+      return res.json(await Combustible.findById(carga._id));
+    }
 
     res.json(carga);
   } catch (error) {

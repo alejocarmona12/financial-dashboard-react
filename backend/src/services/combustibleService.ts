@@ -1,5 +1,6 @@
 import { Types } from "mongoose";
 import Combustible from "../Models/Combustible";
+import MovimientoBancario from "../Models/MovimientoBancario";
 import { Maquina } from "../Models/catalogos";
 import { syncCombustibleMovement } from "./financialMovementService";
 import { DatosInvalidosError, fecha, importe, opcion, round2, texto, textoOpcional } from "../utils/validation";
@@ -36,4 +37,41 @@ export const registrarCarga = async (userId: string, datos: Record<string, unkno
   await carga.save();
   await syncCombustibleMovement(carga);
   return carga;
+};
+
+/**
+ * Las cargas que salen de un pago del banco tienen que sumar exactamente lo pagado.
+ * Los litros son aproximados (pago ÷ precio de referencia, con 2 decimales) y litros × precio
+ * deja unos pesos de diferencia: se reparten en proporción y la última carga absorbe el redondeo.
+ * Solo corrige diferencias de redondeo; si la diferencia es mayor (por ejemplo, una carga corregida
+ * a mano con la factura) no la toca.
+ */
+export const ajustarCargasAlPago = async (userId: string | Types.ObjectId, movimientoId: string | Types.ObjectId) => {
+  const mov = await MovimientoBancario.findOne({ _id: movimientoId, userId }).select("importe").lean<{ importe: number }>();
+  if (!mov) return 0;
+  const cargas = await Combustible.find({ userId, movimientoBancarioId: movimientoId }).sort({ _id: 1 });
+  if (!cargas.length) return 0;
+  const pagado = round2(Math.abs(mov.importe));
+  const suma = round2(cargas.reduce((s, c) => s + c.total, 0));
+  const diferencia = round2(pagado - suma);
+  const toleranciaRedondeo = cargas.reduce((s, c) => s + c.precioLitro * 0.005, 0) + 0.01;
+  if (Math.abs(diferencia) < 0.005 || Math.abs(diferencia) > toleranciaRedondeo || suma <= 0) return 0;
+  let asignado = 0;
+  for (const [i, c] of cargas.entries()) {
+    const nuevo = i === cargas.length - 1 ? round2(pagado - asignado) : round2((c.total / suma) * pagado);
+    asignado = round2(asignado + nuevo);
+    if (nuevo === c.total) continue;
+    c.total = nuevo;
+    await c.save();
+    await syncCombustibleMovement(c);
+  }
+  return cargas.length;
+};
+
+/** Repasa todos los pagos de combustible del banco y ajusta sus cargas al importe pagado. */
+export const ajustarTodasLasCargasAlBanco = async (userId: string) => {
+  const ids = await Combustible.distinct("movimientoBancarioId", { userId, movimientoBancarioId: { $exists: true, $ne: null } });
+  let pagos = 0;
+  for (const id of ids) if (await ajustarCargasAlPago(userId, id)) pagos++;
+  return { pagosRevisados: ids.length, pagosAjustados: pagos };
 };

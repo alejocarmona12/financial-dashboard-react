@@ -59,6 +59,12 @@ app.use((req, res, next) => {
 });
 
 app.use(express.json());
+// Las respuestas de la API son de cada usuario: el navegador no las guarda en caché.
+// (Con caché, una respuesta guardada de otro usuario podía traer su token renovado.)
+app.use("/api", (_req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  next();
+});
 // Los PDFs ya no se sirven públicamente: se descargan desde rutas protegidas
 // que verifican que el archivo pertenezca al usuario autenticado.
 app.use("/api/auth", authRoutes);

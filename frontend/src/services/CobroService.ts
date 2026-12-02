@@ -46,3 +46,39 @@ export const listarCheques = async () => (await api.get<ChequeListado[]>("/cobro
 /** Cambia el estado de un cheque: endosado, cambiado en financiera, depositado, rechazado o en cartera. */
 export const actualizarCheque = async (cobroId: string, chequeId: string, datos: { estado: EstadoCheque; fechaEstado?: string; destino?: string; importeRecibido?: number | ""; observaciones?: string }) =>
   (await api.put(`/cobros/${cobroId}/cheques/${chequeId}`, datos)).data;
+
+// Certificados de retención en PDF: vista previa y aplicación (el servidor vuelve a leerlos antes de guardar).
+export type EstadoCertificado = "cargado" | "completar" | "agregar" | "distinto" | "revisar" | "sinCobro" | "repetido" | "error";
+export interface FilaCertificado {
+  archivo: string;
+  estado: EstadoCertificado;
+  detalle: string;
+  avisos: string[];
+  certificado?: {
+    impuesto: "Ganancias" | "IVA" | "IIBB" | "SUSS";
+    numero: string;
+    fecha: string;
+    agente: { nombre: string; cuit: string };
+    ordenPago: string;
+    importeOrdenPago: number | null;
+    baseImponible: number | null;
+    retencion: number;
+    regimenes: string[];
+  };
+  cobro?: { _id: string; numeroOrdenPago: string; cliente: string; fecha: string; importeBruto: number; estado: string };
+}
+export interface AnalisisCertificados {
+  filas: FilaCertificado[];
+  resumen: { total: number; cargados: number; completar: number; agregar: number; aRevisar: number; repetidos: number; errores: number; importeAgregar: number };
+  aplicables: number;
+}
+
+const formCertificados = (archivos: File[]) => {
+  const fd = new FormData();
+  archivos.forEach((a) => fd.append("archivos", a));
+  return fd;
+};
+export const analizarCertificados = async (archivos: File[]) =>
+  (await api.post<AnalisisCertificados>("/cobros/certificados/analizar", formCertificados(archivos))).data;
+export const aplicarCertificados = async (archivos: File[]) =>
+  (await api.post<{ completadas: number; agregadas: number; ordenesActualizadas: number }>("/cobros/certificados/aplicar", formCertificados(archivos))).data;

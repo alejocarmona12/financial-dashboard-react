@@ -6,6 +6,7 @@ import MovimientoBancario, { CATEGORIAS_MOVIMIENTO } from "../Models/MovimientoB
 import { responderErrorGuardado } from "../utils/httpErrors";
 import { DatosInvalidosError } from "../utils/validation";
 import { analizarResumen, crearCargasDesdeBanco, importarResumen, resumenBanco } from "../services/resumenBancoService";
+import { ajustarTodasLasCargasAlBanco } from "../services/combustibleService";
 
 // /api/banco — resúmenes del banco: vista previa, importación, movimientos y pendientes.
 const router = Router();
@@ -78,6 +79,16 @@ router.post("/combustible", async (req: AuthRequest, res: Response) => {
     res.json(await crearCargasDesdeBanco(req.userId!, ids));
   } catch (error) {
     responderErrorGuardado(res, error, "No se pudieron crear las cargas.");
+  }
+});
+
+// Ajusta las cargas de combustible que salieron del banco para que sumen exactamente lo pagado
+// (corrige diferencias de redondeo de los litros). Se puede repetir sin efecto.
+router.post("/combustible/ajustar", async (req: AuthRequest, res: Response) => {
+  try {
+    res.json(await ajustarTodasLasCargasAlBanco(req.userId!));
+  } catch (error) {
+    responderErrorGuardado(res, error, "No se pudieron ajustar las cargas.");
   }
 });
 
