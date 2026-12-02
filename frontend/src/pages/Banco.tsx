@@ -3,6 +3,7 @@ import { AlertTriangle, Fuel, Landmark, RefreshCw, Upload, Wallet } from "lucide
 import { Button, Card, EmptyState, ErrorMessage, KpiCard, PageHeader, Skeleton, Table, cell, useFeedback } from "../components/ui";
 import SelectorAnio from "../components/compartidos/SelectorAnio";
 import ModalImportarBanco from "../components/banco/ModalImportarBanco";
+import PagosYFacturas from "../components/banco/PagosYFacturas";
 import panel from "../components/paneles/Paneles.module.css";
 import styles from "../components/banco/Banco.module.css";
 import { ETIQUETA_CATEGORIA, type CategoriaMovimiento, type MovimientoBancario, type ResumenBanco } from "../types/Banco";
@@ -120,10 +121,10 @@ export default function Banco() {
           )}
 
           <section className={panel.kpis} aria-label="Totales del año">
-            <KpiCard label="Impuesto al cheque" value={formatMoney(total("impuestoCheque"), 2)} detail={`Débitos ${formatMoney(total("impuestoCheque", "debito"))} · Créditos ${formatMoney(total("impuestoCheque", "credito"))}`} icon={<Landmark size={18} />} to="/impuestos" />
-            <KpiCard label="Retenciones IIBB del banco" value={formatMoney(total("retencionIibb"), 2)} detail="Pago a cuenta de Ingresos Brutos" icon={<Landmark size={18} />} to="/impuestos" />
-            <KpiCard label="Cobros recibidos" value={formatMoney(total("cobro"), 2)} detail={resumen.cobrosSinOrden.length ? `${resumen.cobrosSinOrden.length} sin orden de pago` : "Todos con orden de pago"} icon={<Wallet size={18} />} tone={resumen.cobrosSinOrden.length ? "warning" : "neutral"} />
-            <KpiCard label="Combustible pagado" value={formatMoney(total("combustible"), 2)} detail={resumen.combustiblePendiente.length ? `${resumen.combustiblePendiente.length} pagos sin carga` : "Todo cargado"} icon={<Fuel size={18} />} tone={resumen.combustiblePendiente.length ? "warning" : "neutral"} />
+            <KpiCard label="Impuesto al cheque" value={formatMoney(total("impuestoCheque"))} detail={`Débitos ${formatMoney(total("impuestoCheque", "debito"))} · Créditos ${formatMoney(total("impuestoCheque", "credito"))}`} icon={<Landmark size={18} />} to="/impuestos" />
+            <KpiCard label="Retenciones IIBB del banco" value={formatMoney(total("retencionIibb"))} detail="Pago a cuenta de Ingresos Brutos" icon={<Landmark size={18} />} to="/impuestos" />
+            <KpiCard label="Cobros recibidos" value={formatMoney(total("cobro"))} detail={resumen.cobrosSinOrden.length ? `${resumen.cobrosSinOrden.length} sin orden de pago` : "Todos con orden de pago"} icon={<Wallet size={18} />} tone={resumen.cobrosSinOrden.length ? "warning" : "neutral"} />
+            <KpiCard label="Combustible pagado" value={formatMoney(total("combustible"))} detail={resumen.combustiblePendiente.length ? `${resumen.combustiblePendiente.length} pagos sin carga` : "Todo cargado"} icon={<Fuel size={18} />} tone={resumen.combustiblePendiente.length ? "warning" : "neutral"} />
           </section>
 
           <div className={panel.columnas}>
@@ -176,6 +177,8 @@ export default function Banco() {
               )}
             </Card>
           </div>
+
+          <PagosYFacturas anio={anio} />
 
           <Card flush title="Mes por mes">
             <Table caption="Totales por mes" minWidth={760} columns={[{ label: "Mes" }, ...COLUMNAS.map((c) => ({ label: c.label, align: "right" as const }))]}>

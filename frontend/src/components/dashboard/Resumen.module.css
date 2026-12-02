@@ -38,3 +38,12 @@
 .importe { font-family: var(--font-num); font-weight: 600; white-space: nowrap; }
 .estado { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; }
 .estado i { width: 8px; height: 8px; border-radius: 50%; background: var(--success); }
+
+/* Novedades desde la última visita */
+.novedades { display: flex; flex-direction: column; gap: 10px; }
+.novedadesCabecera { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.novedadesCabecera h2 { margin: 0; font-size: var(--text-lg); }
+.novedadesCabecera h2 small { color: var(--text-2); font-weight: 400; font-size: var(--text-sm); margin-left: 6px; }
+.novedadesAcciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.novedades ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: var(--text-sm); }
+.novedadesVacio { margin: 0; color: var(--text-2); font-size: var(--text-sm); }

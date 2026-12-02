@@ -21,6 +21,7 @@ import {
 import { obtenerCajaBanco, obtenerResumenDashboard, obtenerResumenFiscal, type AttentionItem, type CajaBanco, type DashboardSummary, type ResumenFiscal, type TipoCaja } from "../services/DashboardService";
 import { Button, Card, EmptyState, ErrorMessage, KpiCard, PageHeader, Skeleton, StatusBadge, Tabs } from "../components/ui";
 import { CifrasPrincipales, ComoVieneElAnio, SaldoMensual, UltimosCobros } from "../components/dashboard/Resumen";
+import Novedades from "../components/dashboard/Novedades";
 import { listarCobros } from "../services/CobroService";
 import type { Cobro } from "../types/Cobro";
 import SelectorAnio from "../components/compartidos/SelectorAnio";
@@ -125,6 +126,7 @@ export default function Dashboard() {
       ) : data ? (
         <div className={`${styles.stack} ${loading ? styles.refreshing : ""}`} aria-busy={loading}>
           <CifrasPrincipales fiscal={fiscal} caja={caja} label={label} />
+          <Novedades />
 
           <div className={styles.row}>
             <SaldoMensual caja={caja} year={year} />

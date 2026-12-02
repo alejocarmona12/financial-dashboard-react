@@ -20,3 +20,26 @@ export const listarMovimientosBanco = async (anio: number, filtros: { mes?: numb
 
 /** Crea las cargas de combustible propuestas para los pagos elegidos. */
 export const crearCargasDesdeBanco = async (movimientoIds: string[]) => (await api.post<{ pagos: number; creadas: number }>("/banco/combustible", { movimientoIds })).data;
+
+// Pagos del banco cruzados con las facturas de compra.
+export type EstadoPagoFactura = "conFactura" | "proveedor" | "sinFactura";
+export interface PagosYFacturas {
+  anio: number;
+  resumen: {
+    pagos: number;
+    importe: number;
+    conFactura: { cantidad: number; importe: number };
+    aProveedor: { cantidad: number; importe: number };
+    sinFactura: { cantidad: number; importe: number };
+    entreCuentasPropias: { cantidad: number; importe: number };
+    proveedoresConFaltante: number;
+    faltanteProveedores: number;
+  };
+  proveedores: Array<{ cuit: string; nombre: string; referencia: string; pagado: number; pagos: number; facturado: number; facturas: number; diferencia: number; conocido: boolean }>;
+  pagos: Array<{
+    _id: string; fecha: string; concepto: string; categoria: string; importe: number; estado: EstadoPagoFactura;
+    proveedor: { cuit: string; nombre: string } | null;
+    factura: { _id: string; fecha: string; tipo: string; numero: string; total: number } | null;
+  }>;
+}
+export const obtenerPagosYFacturas = async (anio: number) => (await api.get<PagosYFacturas>("/banco/pagos-facturas", { params: { anio } })).data;

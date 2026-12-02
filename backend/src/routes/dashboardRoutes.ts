@@ -5,6 +5,9 @@ import { cajaBanco } from "../services/resumenBancoService";
 import { Types } from "mongoose";
 import Compra from "../Models/Compra";
 import MovimientoBancario from "../Models/MovimientoBancario";
+import Cobro from "../Models/Cobro";
+import Combustible from "../Models/Combustible";
+import Mantenimiento from "../Models/Mantenimiento";
 import { FILTRO_PERCEPCIONES_SIN_CLASIFICAR } from "../services/compraService";
 import { responderErrorGuardado } from "../utils/httpErrors";
 import { DatosInvalidosError } from "../utils/validation";
@@ -56,6 +59,42 @@ router.get("/contadores", async (req: AuthRequest, res: Response) => {
     res.json({ cobros: cobrosSinOrden, compras: percepcionesSinClasificar });
   } catch (error) {
     responderErrorGuardado(res, error, "No se pudieron obtener los pendientes.");
+  }
+});
+// GET /novedades?desde=ISO — lo que se cargó desde la última visita (hasta 60 días atrás).
+router.get("/novedades", async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = new Types.ObjectId(req.userId);
+    const limite = Date.now() - 60 * 86400000;
+    const pedido = req.query.desde ? new Date(String(req.query.desde)) : new Date(Date.now() - 7 * 86400000);
+    if (Number.isNaN(pedido.getTime())) throw new DatosInvalidosError("Fecha inválida.");
+    const desde = new Date(Math.max(pedido.getTime(), limite));
+    const nuevo = { userId, createdAt: { $gt: desde } };
+    const [movimientos, cobros, compras, cargas, mantenimientos] = await Promise.all([
+      MovimientoBancario.find(nuevo).select("fecha concepto importe categoria").sort({ fecha: 1 }).lean<Array<{ fecha: Date; concepto: string; importe: number; categoria: string }>>(),
+      Cobro.find(nuevo).select("numeroOrdenPago cliente netoCobrado fecha").lean<Array<{ numeroOrdenPago: string; cliente: string; netoCobrado: number; fecha: Date }>>(),
+      Compra.find(nuevo).select("total").lean<Array<{ total: number }>>(),
+      Combustible.countDocuments(nuevo),
+      Mantenimiento.countDocuments(nuevo),
+    ]);
+    const suma = (xs: number[]) => Math.round(xs.reduce((s, x) => s + x, 0) * 100) / 100;
+    const ultimo = movimientos[movimientos.length - 1];
+    res.json({
+      desde,
+      banco: {
+        cantidad: movimientos.length,
+        entradas: suma(movimientos.filter((m) => m.importe > 0).map((m) => m.importe)),
+        salidas: suma(movimientos.filter((m) => m.importe < 0).map((m) => m.importe)),
+        hasta: ultimo?.fecha ?? null,
+        cobros: movimientos.filter((m) => m.categoria === "cobro").map((m) => ({ fecha: m.fecha, concepto: m.concepto, importe: m.importe })),
+      },
+      cobros: cobros.map((c) => ({ numero: c.numeroOrdenPago, cliente: c.cliente, neto: c.netoCobrado, fecha: c.fecha })),
+      compras: { cantidad: compras.length, total: suma(compras.map((c) => c.total)) },
+      cargasCombustible: cargas,
+      mantenimientos,
+    });
+  } catch (error) {
+    responderErrorGuardado(res, error, "No se pudieron obtener las novedades.");
   }
 });
 router.get("/", obtenerResumenDashboard);

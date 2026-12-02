@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Menu } from "lucide-react";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import Sidebar from "./Sidebar";
+import Asistente from "../asistente/Asistente";
 import api from "../../services/Api";
 import { guardarSesion, inicioPara, leerSesion, puedeVerRuta, type Rol } from "../../utils/permisos";
 import styles from "./AppShell.module.css";
@@ -79,6 +80,7 @@ export default function AppShell() {
         <main id="contenido" ref={mainRef} tabIndex={-1} className={styles.content}>
           <Outlet />
         </main>
+        <Asistente />
       </div>
     </div>
   );

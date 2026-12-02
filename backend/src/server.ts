@@ -20,6 +20,7 @@ import impuestoRoutes from "./controllers/impuestoController";
 import compraRoutes from "./controllers/compraController";
 import cobroRoutes from "./controllers/cobroController";
 import bancoRoutes from "./controllers/bancoController";
+import asistenteRoutes from "./controllers/asistenteController";
 import tallerRoutes from "./controllers/tallerController";
 import mantenimientoRoutes from "./controllers/mantenimientoController";
 import usuarioRoutes from "./controllers/usuarioController";
@@ -86,6 +87,7 @@ app.use("/api/rentabilidad", protect, permitir(PERMISOS.rentabilidad), rentabili
 app.use("/api/taller", protect, permitir(PERMISOS.taller), tallerRoutes);
 app.use("/api/mantenimientos", protect, permitir(PERMISOS.mantenimiento), mantenimientoRoutes);
 app.use("/api/usuarios", usuarioRoutes);
+app.use("/api/asistente", protect, asistenteRoutes); // cada consulta del asistente pasa por los permisos de la API
 
 
 

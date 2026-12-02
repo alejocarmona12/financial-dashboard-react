@@ -7,6 +7,7 @@ import { responderErrorGuardado } from "../utils/httpErrors";
 import { DatosInvalidosError } from "../utils/validation";
 import { analizarResumen, crearCargasDesdeBanco, importarResumen, resumenBanco } from "../services/resumenBancoService";
 import { ajustarTodasLasCargasAlBanco } from "../services/combustibleService";
+import { pagosYFacturas } from "../services/pagosFacturasService";
 
 // /api/banco — resúmenes del banco: vista previa, importación, movimientos y pendientes.
 const router = Router();
@@ -84,6 +85,15 @@ router.post("/combustible", async (req: AuthRequest, res: Response) => {
 
 // Ajusta las cargas de combustible que salieron del banco para que sumen exactamente lo pagado
 // (corrige diferencias de redondeo de los litros). Se puede repetir sin efecto.
+// ¿Cada pago tiene su factura? Pagos del banco cruzados con las compras (solo lectura).
+router.get("/pagos-facturas", async (req: AuthRequest, res: Response) => {
+  try {
+    res.json(await pagosYFacturas(req.userId!, anioDe(req.query.anio)));
+  } catch (error) {
+    responderErrorGuardado(res, error, "No se pudieron cruzar los pagos con las facturas.");
+  }
+});
+
 router.post("/combustible/ajustar", async (req: AuthRequest, res: Response) => {
   try {
     res.json(await ajustarTodasLasCargasAlBanco(req.userId!));
