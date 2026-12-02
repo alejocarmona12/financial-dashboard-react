@@ -4,6 +4,7 @@ import { Button, Card, EmptyState, ErrorMessage, KpiCard, PageHeader, Skeleton, 
 import SelectorAnio from "../components/compartidos/SelectorAnio";
 import ModalImportarBanco from "../components/banco/ModalImportarBanco";
 import PagosYFacturas from "../components/banco/PagosYFacturas";
+import GastosPorDestino from "../components/banco/GastosPorDestino";
 import panel from "../components/paneles/Paneles.module.css";
 import styles from "../components/banco/Banco.module.css";
 import { ETIQUETA_CATEGORIA, type CategoriaMovimiento, type MovimientoBancario, type ResumenBanco } from "../types/Banco";
@@ -29,6 +30,8 @@ export default function Banco() {
   const editar = puedeEditar("banco");
   const { notify } = useFeedback();
   const [anio, setAnio] = useAnioTrabajo();
+  // Cambia cuando se editan las palabras de las transferencias: recalcula "Pagos y facturas".
+  const [version, setVersion] = useState(0);
   const [resumen, setResumen] = useState<ResumenBanco | null>(null);
   const [movimientos, setMovimientos] = useState<MovimientoBancario[]>([]);
   const [filtros, setFiltros] = useState<{ mes: number; categoria: CategoriaMovimiento | "" }>({ mes: 0, categoria: "" });
@@ -178,7 +181,8 @@ export default function Banco() {
             </Card>
           </div>
 
-          <PagosYFacturas anio={anio} />
+          <PagosYFacturas anio={anio} key={`pf-${version}`} />
+          <GastosPorDestino anio={anio} editar={editar} onCambio={() => setVersion((v) => v + 1)} />
 
           <Card flush title="Mes por mes">
             <Table caption="Totales por mes" minWidth={760} columns={[{ label: "Mes" }, ...COLUMNAS.map((c) => ({ label: c.label, align: "right" as const }))]}>

@@ -42,10 +42,27 @@ export interface PagosYFacturas {
   proveedores: Array<{ cuit: string; nombre: string; referencia: string; pagado: number; pagos: number; facturado: number; facturas: number; diferencia: number; conocido: boolean }>;
   pagos: Array<{
     _id: string; fecha: string; concepto: string; categoria: string; importe: number; estado: EstadoPagoFactura;
-    alerta: boolean; dias: number; motivo: string;
+    alerta: boolean; dias: number; motivo: string; destino: string;
     proveedor: { cuit: string; nombre: string } | null;
     factura: { _id: string; fecha: string; tipo: string; numero: string; total: number } | null;
   }>;
 }
 export const obtenerPagosYFacturas = async (anio: number, umbrales?: { dias: number; monto: number }) =>
   (await api.get<PagosYFacturas>("/banco/pagos-facturas", { params: { anio, ...umbrales } })).data;
+
+// Palabras del concepto de las transferencias y gastos por destino.
+export type TipoRegla = "destino" | "proveedor" | "sinFactura";
+export interface ReglaConcepto { _id: string; palabra: string; tipo: TipoRegla; destino: string; proveedorCuit: string; proveedorNombre: string; nota: string }
+export type ReglaInput = Omit<ReglaConcepto, "_id" | "proveedorNombre">;
+export const listarReglas = async () => (await api.get<ReglaConcepto[]>("/banco/reglas")).data;
+export const crearRegla = async (d: ReglaInput) => (await api.post<ReglaConcepto>("/banco/reglas", d)).data;
+export const actualizarRegla = async (id: string, d: ReglaInput) => (await api.put<ReglaConcepto>(`/banco/reglas/${id}`, d)).data;
+export const borrarRegla = async (id: string) => api.delete(`/banco/reglas/${id}`);
+
+export interface GastosPorDestino {
+  anio: number;
+  destinos: Array<{ destino: string; transferencias: number; pagos: number; combustible: number; cargas: number; total: number; porMes: number[] }>;
+  sinAsignar: Array<{ palabra: string; pagos: number; importe: number; ejemplo: string }>;
+  sinTexto: { pagos: number; importe: number };
+}
+export const obtenerGastosPorDestino = async (anio: number) => (await api.get<GastosPorDestino>("/banco/gastos-destino", { params: { anio } })).data;

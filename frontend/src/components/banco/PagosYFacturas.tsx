@@ -22,7 +22,7 @@ const leerUmbrales = () => {
 const FilaPago = ({ p }: { p: Pago }) => (
   <tr>
     <td data-label="Fecha">{formatDate(p.fecha)}<small className={styles.pfFecha}>hace {p.dias} días</small></td>
-    <td data-label="Pago" className={styles.concepto}>{p.proveedor?.nombre || p.concepto}<small>{p.proveedor?.nombre ? p.concepto : p.proveedor ? `CUIT ${formatoCuit(p.proveedor.cuit)} · sin facturas cargadas` : ""}</small></td>
+    <td data-label="Pago" className={styles.concepto}>{p.proveedor?.nombre || p.concepto}{p.destino && <> <StatusBadge tone="info" status={p.destino} /></>}<small>{p.proveedor?.nombre ? p.concepto : p.proveedor ? `CUIT ${formatoCuit(p.proveedor.cuit)} · sin facturas cargadas` : ""}</small></td>
     <td data-label="Factura">
       {p.factura ? (
         <>

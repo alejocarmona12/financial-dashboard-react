@@ -8,6 +8,7 @@ import { DatosInvalidosError } from "../utils/validation";
 import { analizarResumen, crearCargasDesdeBanco, importarResumen, resumenBanco } from "../services/resumenBancoService";
 import { ajustarTodasLasCargasAlBanco } from "../services/combustibleService";
 import { pagosYFacturas, UMBRALES_PREDETERMINADOS } from "../services/pagosFacturasService";
+import { borrarRegla, gastosPorDestino, guardarRegla, listarReglas } from "../services/reglasConceptoService";
 
 // /api/banco — resúmenes del banco: vista previa, importación, movimientos y pendientes.
 const router = Router();
@@ -96,6 +97,46 @@ router.get("/pagos-facturas", async (req: AuthRequest, res: Response) => {
     res.json(await pagosYFacturas(req.userId!, anioDe(req.query.anio), umbrales));
   } catch (error) {
     responderErrorGuardado(res, error, "No se pudieron cruzar los pagos con las facturas.");
+  }
+});
+
+// Palabras del concepto de las transferencias y a qué corresponden (editables).
+router.get("/reglas", async (req: AuthRequest, res: Response) => {
+  try {
+    res.json(await listarReglas(req.userId!));
+  } catch (error) {
+    responderErrorGuardado(res, error, "No se pudieron leer las palabras.");
+  }
+});
+router.post("/reglas", async (req: AuthRequest, res: Response) => {
+  try {
+    res.status(201).json(await guardarRegla(req.userId!, req.body ?? {}));
+  } catch (error) {
+    responderErrorGuardado(res, error, "No se pudo guardar la palabra.");
+  }
+});
+router.put("/reglas/:reglaId", async (req: AuthRequest, res: Response) => {
+  try {
+    if (!Types.ObjectId.isValid(String(req.params.reglaId))) throw new DatosInvalidosError("Palabra inválida.");
+    res.json(await guardarRegla(req.userId!, req.body ?? {}, String(req.params.reglaId)));
+  } catch (error) {
+    responderErrorGuardado(res, error, "No se pudo guardar la palabra.");
+  }
+});
+router.delete("/reglas/:reglaId", async (req: AuthRequest, res: Response) => {
+  try {
+    if (!Types.ObjectId.isValid(String(req.params.reglaId))) throw new DatosInvalidosError("Palabra inválida.");
+    await borrarRegla(req.userId!, String(req.params.reglaId));
+    res.json({ message: "Palabra eliminada." });
+  } catch (error) {
+    responderErrorGuardado(res, error, "No se pudo eliminar la palabra.");
+  }
+});
+router.get("/gastos-destino", async (req: AuthRequest, res: Response) => {
+  try {
+    res.json(await gastosPorDestino(req.userId!, anioDe(req.query.anio)));
+  } catch (error) {
+    responderErrorGuardado(res, error, "No se pudieron calcular los gastos por destino.");
   }
 });
 

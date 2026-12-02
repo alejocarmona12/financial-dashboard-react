@@ -3,6 +3,7 @@ import MovimientoBancario, { type CategoriaMovimiento } from "../Models/Movimien
 import Compra from "../Models/Compra";
 import { Empresa } from "../Models/catalogos";
 import { digitosCuit, round2 } from "../utils/validation";
+import { listarReglas, reglaPara } from "./reglasConceptoService";
 
 // Pagos del banco ↔ facturas de compra (comprobantes recibidos).
 // Responde "¿cada pago que hicimos tiene su factura?" sin inventar nada:
@@ -44,7 +45,9 @@ export const pagosYFacturas = async (userIdRaw: string, anio: number, umbrales =
   const cuitPropio = digitosCuit((await Empresa.findOne({ userId }).select("cuit").lean<{ cuit?: string }>())?.cuit);
   const todos = await MovimientoBancario.find({ userId, importe: { $lt: 0 }, categoria: { $in: CATEGORIAS_CON_FACTURA }, fecha: { $gte: inicio, $lt: fin } })
     .select("fecha concepto importe categoria").sort({ fecha: 1, _id: 1 }).lean<Mov[]>();
-  const esPropio = (m: Mov) => ENTRE_CUENTAS_PROPIAS.test(m.concepto) || Boolean(cuitPropio && CUIT.exec(m.concepto)?.[0] === cuitPropio);
+  const reglas = await listarReglas(userIdRaw);
+  const esPropio = (m: Mov) =>
+    ENTRE_CUENTAS_PROPIAS.test(m.concepto) || Boolean(cuitPropio && CUIT.exec(m.concepto)?.[0] === cuitPropio) || reglaPara(m.concepto, reglas)?.tipo === "sinFactura";
   const propios = todos.filter(esPropio);
   const pagos = todos.filter((m) => !esPropio(m));
   // Facturas desde 3 meses antes (pagos de enero de facturas de fin del año anterior).
@@ -60,6 +63,9 @@ export const pagosYFacturas = async (userIdRaw: string, anio: number, umbrales =
   const proveedorDe = (concepto: string) => {
     const cuit = CUIT.exec(concepto)?.[0];
     if (cuit) return { cuit, nombre: proveedores.get(cuit)?.nombre ?? "", porCuit: true };
+    // Palabra cargada por el usuario ("medina" → proveedor): vale como el CUIT.
+    const regla = reglaPara(concepto, reglas);
+    if (regla?.tipo === "proveedor" && regla.proveedorCuit) return { cuit: regla.proveedorCuit, nombre: regla.proveedorNombre || proveedores.get(regla.proveedorCuit)?.nombre || "", porCuit: true };
     const texto = normalizar(concepto);
     if (texto.length < 4) return null;
     const p = listaProv.find((x) => texto.includes(x.clave) || (texto.length >= 6 && x.clave.includes(texto)));
@@ -93,6 +99,7 @@ export const pagosYFacturas = async (userIdRaw: string, anio: number, umbrales =
       dias: antiguedad,
       motivo: factura ? (prov?.porCuit ? "Mismo CUIT, importe y fecha" : prov ? "Mismo nombre de proveedor, importe y fecha (sin CUIT): confirmá" : "Única factura de ese importe y fecha (sin CUIT ni nombre): confirmá") : "",
       proveedor: prov ? { cuit: prov.cuit, nombre: prov.nombre || proveedores.get(prov.cuit)?.nombre || "" } : null,
+      destino: (() => { const r = reglaPara(m.concepto, reglas); return r?.tipo === "destino" ? r.destino : r?.destino || ""; })(),
       factura: factura ? { _id: String(factura._id), fecha: factura.fecha, tipo: factura.tipo, numero: `${String(factura.puntoVenta ?? 0).padStart(5, "0")}-${String(factura.numero ?? 0).padStart(8, "0")}`, total: factura.total } : null,
     };
   });
