@@ -5,6 +5,7 @@ import { PageHeader, Tabs } from "../components/ui";
 import CatalogoSection, { type CampoDef, type ColumnaDef, type Sugerencias } from "../components/configuracion/CatalogoSection";
 import EmpresaSection from "../components/configuracion/EmpresaSection";
 import UsuariosSection from "../components/configuracion/UsuariosSection";
+import AsistenteSection from "../components/configuracion/AsistenteSection";
 import { puedeVer } from "../utils/permisos";
 import catalogoStyles from "../components/configuracion/CatalogoSection.module.css";
 import {
@@ -35,6 +36,7 @@ const SECCIONES = [
   { id: "cuentas", label: "Cuentas bancarias" },
   { id: "retenciones", label: "Retenciones" },
   { id: "usuarios", label: "Usuarios" },
+  { id: "asistente", label: "Asistente" },
 ] as const;
 
 type SeccionId = (typeof SECCIONES)[number]["id"];
@@ -46,7 +48,7 @@ const fechaInput = (valor?: string) => (valor ? String(valor).slice(0, 10) : "")
 export default function Configuracion() {
   const [params, setParams] = useSearchParams();
   const seccionParam = params.get("seccion");
-  const secciones = SECCIONES.filter((s) => s.id !== "usuarios" || puedeVer("usuarios"));
+  const secciones = SECCIONES.filter((s) => (s.id !== "usuarios" && s.id !== "asistente") || puedeVer("usuarios"));
   const seccion: SeccionId = secciones.some((s) => s.id === seccionParam) ? (seccionParam as SeccionId) : "empresa";
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [personas, setPersonas] = useState<Persona[]>([]);
@@ -228,6 +230,7 @@ export default function Configuracion() {
       <div className={styles.sections} role="tabpanel" aria-label={SECCIONES.find((s) => s.id === seccion)?.label}>
         {seccion === "empresa" && <EmpresaSection />}
         {seccion === "usuarios" && <UsuariosSection />}
+        {seccion === "asistente" && <AsistenteSection />}
 
         {seccion === "clientes" && (
           <>

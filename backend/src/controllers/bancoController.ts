@@ -7,7 +7,7 @@ import { responderErrorGuardado } from "../utils/httpErrors";
 import { DatosInvalidosError } from "../utils/validation";
 import { analizarResumen, crearCargasDesdeBanco, importarResumen, resumenBanco } from "../services/resumenBancoService";
 import { ajustarTodasLasCargasAlBanco } from "../services/combustibleService";
-import { pagosYFacturas } from "../services/pagosFacturasService";
+import { pagosYFacturas, UMBRALES_PREDETERMINADOS } from "../services/pagosFacturasService";
 
 // /api/banco — resúmenes del banco: vista previa, importación, movimientos y pendientes.
 const router = Router();
@@ -88,7 +88,12 @@ router.post("/combustible", async (req: AuthRequest, res: Response) => {
 // ¿Cada pago tiene su factura? Pagos del banco cruzados con las compras (solo lectura).
 router.get("/pagos-facturas", async (req: AuthRequest, res: Response) => {
   try {
-    res.json(await pagosYFacturas(req.userId!, anioDe(req.query.anio)));
+    const numero = (v: unknown, def: number, max: number) => {
+      const n = Number(v);
+      return v === undefined || v === "" || !Number.isFinite(n) || n < 0 ? def : Math.min(n, max);
+    };
+    const umbrales = { dias: numero(req.query.dias, UMBRALES_PREDETERMINADOS.dias, 365), monto: numero(req.query.monto, UMBRALES_PREDETERMINADOS.monto, 1e9) };
+    res.json(await pagosYFacturas(req.userId!, anioDe(req.query.anio), umbrales));
   } catch (error) {
     responderErrorGuardado(res, error, "No se pudieron cruzar los pagos con las facturas.");
   }

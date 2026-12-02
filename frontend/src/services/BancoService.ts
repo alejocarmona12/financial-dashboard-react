@@ -22,24 +22,30 @@ export const listarMovimientosBanco = async (anio: number, filtros: { mes?: numb
 export const crearCargasDesdeBanco = async (movimientoIds: string[]) => (await api.post<{ pagos: number; creadas: number }>("/banco/combustible", { movimientoIds })).data;
 
 // Pagos del banco cruzados con las facturas de compra.
-export type EstadoPagoFactura = "conFactura" | "proveedor" | "sinFactura";
+export type EstadoPagoFactura = "conFactura" | "propuesta" | "proveedor" | "sinFactura";
+type Total = { cantidad: number; importe: number };
 export interface PagosYFacturas {
   anio: number;
   resumen: {
     pagos: number;
     importe: number;
-    conFactura: { cantidad: number; importe: number };
-    aProveedor: { cantidad: number; importe: number };
-    sinFactura: { cantidad: number; importe: number };
-    entreCuentasPropias: { cantidad: number; importe: number };
+    conFactura: Total;
+    propuestas: Total;
+    aProveedor: Total;
+    sinFactura: Total;
+    alertas: Total;
+    umbrales: { dias: number; monto: number };
+    entreCuentasPropias: Total;
     proveedoresConFaltante: number;
     faltanteProveedores: number;
   };
   proveedores: Array<{ cuit: string; nombre: string; referencia: string; pagado: number; pagos: number; facturado: number; facturas: number; diferencia: number; conocido: boolean }>;
   pagos: Array<{
     _id: string; fecha: string; concepto: string; categoria: string; importe: number; estado: EstadoPagoFactura;
+    alerta: boolean; dias: number; motivo: string;
     proveedor: { cuit: string; nombre: string } | null;
     factura: { _id: string; fecha: string; tipo: string; numero: string; total: number } | null;
   }>;
 }
-export const obtenerPagosYFacturas = async (anio: number) => (await api.get<PagosYFacturas>("/banco/pagos-facturas", { params: { anio } })).data;
+export const obtenerPagosYFacturas = async (anio: number, umbrales?: { dias: number; monto: number }) =>
+  (await api.get<PagosYFacturas>("/banco/pagos-facturas", { params: { anio, ...umbrales } })).data;

@@ -16,9 +16,28 @@ export interface BorradorAsistente {
 export const estadoAsistente = async () => (await api.get<{ disponible: boolean }>("/asistente/estado")).data;
 
 export const preguntarAsistente = async (mensajes: MensajeAsistente[]) =>
-  (await api.post<{ respuesta: string; borradores: BorradorAsistente[]; consultadas: string[] }>("/asistente", {
-    mensajes: mensajes.map(({ role, content }) => ({ role, content })),
-  })).data;
+  (await api.post<{ respuesta: string; borradores: BorradorAsistente[]; consultadas: string[] }>(
+    "/asistente",
+    { mensajes: mensajes.map(({ role, content }) => ({ role, content })) },
+    { timeout: 170_000 } // el servidor corta a los 150 s; nunca queda "pensando" para siempre
+  )).data;
+
+export interface ConsultaRegistrada {
+  _id: string;
+  createdAt: string;
+  usuarioNombre: string;
+  rol: string;
+  modelo: string;
+  pregunta: string;
+  pasos: Array<{ herramienta: string; parametros: unknown; ok: boolean; ms: number }>;
+  tokensEntrada: number;
+  tokensSalida: number;
+  respuesta: string;
+  borradores: number;
+  error: string;
+  ms: number;
+}
+export const registroAsistente = async () => (await api.get<ConsultaRegistrada[]>("/asistente/registro")).data;
 
 /** Abre el asistente desde cualquier pantalla, opcionalmente con una pregunta. */
 export const EVENTO_ABRIR_ASISTENTE = "abrir-asistente";
